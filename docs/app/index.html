@@ -221,7 +221,7 @@ const MODULES_DISPLAY = [
   { id: "wifi-sta", name: "Wi-Fi client", status: "alpha",
     desc: "Join your phone's hotspot or home Wi-Fi instead of running the car's access point.",
     compat: ["3G+"], category: "net",
-    prereq: null, detail: "Ships a new 88W8688 station driver that moves frames through the FPGA's packet engine (DMA; about 12 Mbit/s at a third of the CPU per Mbit/s on the test A6, falling back to the older path by itself), wpa_supplicant 2.11, jitter-egd and Marvell's linux-firmware station firmware (from chundla/mmi3g-wifi-sta and a fork whose source ships in the module). Installs to the HDD, adds the WifiClient GEM screen and a start-up block in lsd.sh, and sets the factory LAN-mode flag so online services use the hotspot. Put wifi-sta/hotspot.conf (see hotspot.conf.example) on the card. Refuses on firmware other than the tested K0942 unit's. Station mode removes the car's access point until a restart. Alpha: one unit." },
+    prereq: null, detail: "Ships a new 88W8688 station driver that moves frames through the FPGA's packet engine (DMA; about 12 Mbit/s at a third of the CPU per Mbit/s on the test A6, falling back to the older path by itself), wpa_supplicant 2.11, jitter-egd and Marvell's linux-firmware station firmware (from chundla/mmi3g-wifi-sta and a fork whose source ships in the module). Installs to the HDD, adds the WifiClient GEM screen and a start-up block in lsd.sh, and sets the factory LAN-mode flag so online services use the hotspot. Put wifi-sta/hotspot.conf (see hotspot.conf.example) on the card. Installs where the factory Wi-Fi files match: HN+R K0942_3, K0942_4 and K0942_6 (byte-identical; run in a car on K0942_3) and the RNS-850 v711 (same code, not yet run); refuses anything else. Not sure? Build a Check only card: it reports and changes nothing. Station mode removes the car's access point until a restart. Alpha: one unit." },
   { id: "can-scanner", name: "CAN scanner", status: "alpha",
     desc: "Scans CAN addresses to find RPM, boost, coolant and speed.",
     compat: ["3G", "3G+", "RNS-850"], category: "diag",
@@ -840,6 +840,10 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles) {
     if (wifiFiles.hotspotConf) {
       files.push({ path: "wifi-sta/hotspot.conf", bytes: new TextEncoder().encode(wifiFiles.hotspotConf) });
     }
+    if (wifiFiles.check) {
+      // An empty wifi-sta/CHECK: the card only reports, nothing on the car changes.
+      files.push({ path: "wifi-sta/CHECK", bytes: new Uint8Array(0) });
+    }
     if (wifiFiles.options) {
       files.push({ path: "wifi-sta/options", bytes: new TextEncoder().encode(wifiFiles.options) });
     }
@@ -1057,6 +1061,8 @@ function renderWifiOptions(opts) {
 // What the Wi-Fi form still needs, per row and for the card panel.
 function wifiFormState(wifi) {
   const rows = wifi.nets.map((n) => ({ ssid: wifiSsidProblem(n.ssid), pass: wifiPassphraseProblem(n.pass) }));
+  // Check only: no networks or options go on the card, so nothing is needed.
+  if (wifi.check) return { rows: rows.map(() => ({ ssid: null, pass: null })), allow: [], extraProblems: [], issues: [] };
   wifi.nets.forEach((n, i) => {
     if (!rows[i].ssid && wifi.nets.slice(0, i).some((o) => o.ssid === n.ssid)) {
       rows[i].ssid = "This network is already in the list";
@@ -1206,7 +1212,15 @@ function WifiOptions({ wifi, setWifi, form, showErrors }) {
     nets: w.nets.map((n, j) => (j === i ? { ...n, [field]: value } : n)),
   }));
   const telnetOpen = form.allow.includes("tcp 23");
+  const checkRow = h("div", { className: "row", style: { borderBottom: "1px solid var(--line)", marginBottom: 10 } },
+    h("div", { className: "row-t" }, "Check only",
+      h("div", { className: "muted small" }, wifi.check
+        ? "The card reports whether this car can use the Wi-Fi client (factory files, start-up script, HDD, radio) and changes nothing. The result is in var/install-*.log on the card."
+        : "Test whether this car can use it first; changes nothing")),
+    h(Toggle, { on: wifi.check, label: "Check only", onChange: (v) => setWifi((w) => ({ ...w, check: v })) }));
+  if (wifi.check) return h("div", { className: "opts" }, checkRow);
   return h("div", { className: "opts" },
+    checkRow,
     h("div", { className: "opt-h" }, "Wi-Fi networks"),
     h("div", { className: "muted small" }, "The first one is preferred. 2.4 GHz, WPA2."),
     h("label", { className: "tickrow", style: { marginTop: 6 } },
@@ -1283,7 +1297,7 @@ function App() {
   const [researchPicks, setResearchPicks] = useState(["gemmi-dump", "jvm-extract"]);
   const [wifi, setWifi] = useState({
     nets: [{ id: 1, ssid: "", pass: "" }], nextId: 2, keep: false, cleared: false,
-    join: true, ping: true, telnet: false, extra: "", advanced: false,
+    join: true, ping: true, telnet: false, extra: "", advanced: false, check: false,
   });
   const [showIssues, setShowIssues] = useState(false);
   const [manifest, setManifest] = useState(null);
@@ -1489,11 +1503,11 @@ function App() {
         setBuildState("building");
         setBuildError(null);
         setBuildProgress({ label: "Making the Wi-Fi keys...", pct: 0 });
-        const nets = wifi.keep ? [] : wifi.nets;
+        const nets = wifi.keep || wifi.check ? [] : wifi.nets;
         try {
           const keyed = [];
           for (const n of nets) keyed.push({ ssid: n.ssid, psk: await wifiPsk(n.ssid, n.pass) });
-          wifiFiles = {
+          wifiFiles = wifi.check ? { check: true, hotspotConf: null, options: null } : {
             hotspotConf: keyed.length ? renderHotspotConf(keyed) : null,
             options: renderWifiOptions({ joinAtStartup: wifi.join, ping: wifi.ping, telnet: wifi.telnet, extraPorts: wifi.extra }),
           };

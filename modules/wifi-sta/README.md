@@ -46,6 +46,33 @@ joined the home network at start-up (wired adapter out) and admitted
 telnet from it. **Not yet run on a unit:** the switch from one network to
 the other, and the `inbound` list beyond telnet (both below).
 
+### Which firmware it installs on
+
+The installer does not look at the firmware version. It checks the factory
+files it has to stop and restore: the access-point driver
+`devnp-mv8688uap.so`, `dhcp.client`, and `dhcp-up` (the factory one or
+DrGER's LTE one). Compared offline (2026-11-28), those files and the network
+stack the driver plugs into are **byte for byte the same** in:
+- HN+R **K0942_3** (US, MU9411), the tested firmware;
+- HN+R **K0942_4** (EU, MU9411);
+- HN+R **K0942_6** (MU9498).
+
+The radio's power register (`WlanEnable`) is the same in all three, for
+hardware indexes 41, 51 and 61. So the module installs on those as it
+stands, though only K0942_3 has been run in a car.
+
+The **RNS-850** (v711, MU9478) carries the same driver and `dhcp.client`,
+differing only in the load addresses the firmware build stamps into each
+file. The installer accepts those two checksums too; it has **not yet run on
+an RNS-850**. The 3G High (MU9308) has no Wi-Fi driver and is not
+supported.
+
+**Not sure about your car?** Build a card with **Check only** (on the web
+builder's Wi-Fi settings, or an empty `wifi-sta/CHECK` file on the card).
+It reports each of these checks, including the radio module through the
+probe's read-only guard, and changes nothing. Send the
+`var/install-*.log` it writes if anything says `check NO`.
+
 In the car, the owner reported these working on 2026-10-31, but nothing
 was logged from them:
 - a cold start away from home;

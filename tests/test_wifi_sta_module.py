@@ -155,7 +155,7 @@ exit 0
         self.tool('mount', f'#!/bin/sh\necho "mount $*" >> "{self.calls}"\n')
         self.tool('cksum', '#!/bin/sh\ncase $1 in\n'
                   f'    {self.factory["devnp-mv8688uap.so"]}) echo "${{MOCK_DRIVER_SUM:-1022510863 93538}} $1";;\n'
-                  f'    {self.factory["dhcp.client"]}) echo "263280565 57048 $1";;\n'
+                  f'    {self.factory["dhcp.client"]}) echo "${{MOCK_DHCP_CLIENT_SUM:-263280565 57048}} $1";;\n'
                   f'    {self.factory["dhcp-up"]}) echo "${{MOCK_DHCP_UP_SUM:-3046797907 6292}} $1";;\n'
                   '    *) exec /usr/bin/cksum "$@";;\nesac\n')
         text = RUN.read_text()
@@ -192,7 +192,7 @@ exit 0
         lines = []
         for p in sorted(self.pay.rglob('*')):
             rel = p.relative_to(self.pay).as_posix()
-            if p.is_file() and rel not in ('CKSUMS', 'hotspot.conf', 'REMOVE'):
+            if p.is_file() and rel not in ('CKSUMS', 'hotspot.conf', 'REMOVE', 'CHECK'):
                 lines.append(f'{cksum(p)} {rel}')
         (self.pay / 'CKSUMS').write_text('\n'.join(lines) + '\n')
 
@@ -245,6 +245,73 @@ exit 0
         self.assertIn('this firmware is not supported, nothing was changed', out.stdout)
         self.assertEqual(self.steps(), [])
         self.assertFalse(self.calls.exists())
+
+    def test_the_rns850_builds_of_the_driver_and_dhcp_client_are_accepted(self):
+        self.flag.write_text('')
+        out = self.run_it(MOCK_DRIVER_SUM='1434548109 93538',
+                          MOCK_DHCP_CLIENT_SUM='3280025194 57048', MOCK_CONF_PRESENT='1')
+        self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
+        self.assertIn(f'sta-install.sh install {self.pay}', self.steps())
+
+    def test_another_dhcp_client_changes_nothing(self):
+        out = self.run_it(MOCK_DHCP_CLIENT_SUM='5 6')
+        self.assertIn('this firmware is not supported, nothing was changed', out.stdout)
+        self.assertFalse(self.calls.exists())
+
+    # --- check only ---------------------------------------------------------
+    def check_card_ready(self, verdict='verdict=REFUSED the module is in use (a driver is attached)',
+                         lsd='#!/bin/ksh\necho factory start-up\n'):
+        (self.pay / 'CHECK').write_text('')
+        self.stand_in('mv8688-probe', '#!/bin/sh\necho "probe $*" >> "' + str(self.calls) +
+                      '.probe"\necho "' + verdict + '"\nexit 1\n')
+        self.reseal()
+        if lsd is not None:
+            (self.base / 'efs-system' / 'lsd').mkdir(parents=True, exist_ok=True)
+            (self.base / 'efs-system' / 'lsd' / 'lsd.sh').write_text(lsd)
+
+    def test_check_only_reports_every_check_and_changes_nothing(self):
+        self.check_card_ready()
+        out = self.run_it(MOCK_CONF_PRESENT='1')
+        self.assertIn('mode: check only', out.stdout)
+        for line in ('check OK: ' + str(self.factory['devnp-mv8688uap.so']) + ' is the factory driver',
+                     'check OK: ' + str(self.factory['dhcp.client']) + ' is the validated factory one',
+                     'check OK: ' + str(self.factory['dhcp-up']) + ' is the factory one',
+                     'check OK: the HDD is mounted', 'can take the station',
+                     'check OK: the radio module answers as the station expects',
+                     'RESULT: OK, check only'):
+            self.assertIn(line, out.stdout, out.stdout)
+        self.assertEqual(out.returncode, 0)
+        # Nothing ran but the read-only probe guard, and its RAM copy is gone.
+        self.assertFalse(self.calls.exists())
+        self.assertEqual((self.base / 'calls.probe').read_text(), 'probe -n\n')
+        self.assertEqual(list(self.run_dir.iterdir()), [])
+        self.assertFalse(self.flag.exists())
+
+    def test_check_only_lists_every_problem_and_fails_without_changing_anything(self):
+        self.check_card_ready(verdict='verdict=FAILED no module', lsd=None)
+        out = self.run_it(MOCK_DRIVER_SUM='1 2', MOCK_DHCP_UP_SUM='3 4')
+        for line in ('a factory driver this module does not know',
+                     'neither the factory nor DrGER', 'lsd/lsd.sh is missing',
+                     'the radio module did not answer as the station expects',
+                     'RESULT: FAILED, check only'):
+            self.assertIn(line, out.stdout, out.stdout)
+        self.assertEqual(out.returncode, 2)
+        self.assertFalse(self.calls.exists())
+
+    def test_check_only_wins_over_remove(self):
+        self.check_card_ready()
+        (self.pay / 'REMOVE').write_text('')
+        out = self.run_it()
+        self.assertIn('mode: check only', out.stdout)
+        self.assertNotIn('mode: remove', out.stdout)
+        self.assertFalse(self.calls.exists())
+
+    def test_the_station_accepts_the_rns850_builds_too(self):
+        text = (PAYLOAD / 'sta-mode.sh').read_text()
+        self.assertIn("driver_sum_rns850='1434548109 93538'", text)
+        self.assertIn("dhcp_client_sum_rns850='3280025194 57048'", text)
+        self.assertIn('"$driver_sum"|"$driver_sum_rns850") ;;', text)
+        self.assertIn('"$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;', text)
 
     def test_drgers_lte_dhcp_up_is_accepted(self):
         # A unit with DrGER's LTE set-up: his dhcp-up, and the flag already set.

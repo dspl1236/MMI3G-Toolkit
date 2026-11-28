@@ -53,6 +53,10 @@ lock=$state/lock
 log_file=$state/log
 driver=/lib/dll/devnp-mv8688uap.so
 driver_sum='1022510863 93538'
+# The RNS-850 (v711, MU9478) build of the same driver and dhcp.client: the
+# same code, differing only in the load addresses mkifs stamps per image.
+driver_sum_rns850='1434548109 93538'
+dhcp_client_sum_rns850='3280025194 57048'
 mount_base='irq=13,dma=0x104,clock=25M'
 firmware_path=/lib/dll
 ap_address=192.168.1.1
@@ -508,10 +512,14 @@ preflight() {
         ssh=no
     fi
     inbound_read
-    [ "$(sum_of "$driver")" = "$driver_sum" ] ||
-        refuse "$driver is not the reviewed factory object ($(sum_of "$driver"))."
-    [ "$(sum_of "$dhcp_client")" = "$dhcp_client_sum" ] ||
-        refuse "$dhcp_client is not the reviewed factory binary ($(sum_of "$dhcp_client"))."
+    case "$(sum_of "$driver")" in
+        "$driver_sum"|"$driver_sum_rns850") ;;
+        *) refuse "$driver is not the reviewed factory object ($(sum_of "$driver")).";;
+    esac
+    case "$(sum_of "$dhcp_client")" in
+        "$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;
+        *) refuse "$dhcp_client is not the reviewed factory binary ($(sum_of "$dhcp_client")).";;
+    esac
     case "$(sum_of "$dhcp_up")" in
         "$dhcp_up_sum"|"$dhcp_up_drger_sum") ;;
         *) refuse "$dhcp_up is neither the reviewed factory script nor DrGER's LTE one ($(sum_of "$dhcp_up")).";;
