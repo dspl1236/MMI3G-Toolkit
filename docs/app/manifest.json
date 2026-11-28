@@ -1,5 +1,5 @@
 {
-    "generated": "2026-11-27",
+    "generated": "2026-11-28",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1225,15 +1225,15 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 10716
+                    "size": 11796
                 },
                 {
                     "path": "module.json",
-                    "size": 2579
+                    "size": 2709
                 },
                 {
                     "path": "payload/CKSUMS",
-                    "size": 807
+                    "size": 806
                 },
                 {
                     "path": "payload/LICENSES/GPL-2.0.txt",
@@ -1261,7 +1261,7 @@
                 },
                 {
                     "path": "payload/SOURCES.md",
-                    "size": 3146
+                    "size": 3987
                 },
                 {
                     "path": "payload/WifiClient.esd",
@@ -1273,7 +1273,7 @@
                 },
                 {
                     "path": "payload/devn-mv8688sta.so",
-                    "size": 64931
+                    "size": 94787
                 },
                 {
                     "path": "payload/gem-install.sh",
@@ -1297,11 +1297,11 @@
                 },
                 {
                     "path": "payload/mv8688-ctl",
-                    "size": 11450
+                    "size": 12583
                 },
                 {
                     "path": "payload/mv8688-probe",
-                    "size": 77195
+                    "size": 98925
                 },
                 {
                     "path": "payload/sd8688.bin",
@@ -1317,11 +1317,11 @@
                 },
                 {
                     "path": "payload/sta-install.sh",
-                    "size": 20077
+                    "size": 20241
                 },
                 {
                     "path": "payload/sta-mode.sh",
-                    "size": 55335
+                    "size": 56059
                 },
                 {
                     "path": "payload/wpa_supplicant",
@@ -1330,6 +1330,14 @@
                 {
                     "path": "scripts/wifi_sta_run.sh",
                     "size": 14934
+                },
+                {
+                    "path": "source/README.md",
+                    "size": 1881
+                },
+                {
+                    "path": "source/mmi3g-wifi-sta-c242251.tar.gz",
+                    "size": 491575
                 }
             ]
         }

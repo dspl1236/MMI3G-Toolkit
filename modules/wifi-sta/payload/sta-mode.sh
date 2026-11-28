@@ -71,6 +71,10 @@ ssh_port=2222
 inbound_label=mmi_sta_in
 inbound_file=/mnt/efs-persist/wifi-sta/gem/inbound
 telnet_marker=/mnt/efs-persist/wifi-sta/gem/telnet-on-hotspot
+# The driver moves frames through the FPGA packet engine (mount option pb),
+# falling back to the older word-by-word path on its own if the engine does
+# not start. This empty file keeps it on the older path.
+engine_off_marker=/mnt/efs-persist/wifi-sta/gem/engine-off
 inbound_max=16
 # The configuration may list this many networks (the phone's hotspot, the
 # home network, ...); the supplicant joins whichever it finds.
@@ -811,9 +815,14 @@ worker_start() {
     log "uap0 is gone."
     bounded 30 "$state/guard-detached.txt" "$probe" -n ||
         fail_start "the probe guard still refuses after the detach; no station. Restart the unit."
+    sta_opts="lan=$sta_lan,mac=$ap_mac,helper=$helper,firmware=$image"
+    if [ -e "$engine_off_marker" ]; then
+        log "packet engine: off ($engine_off_marker exists)."
+    else
+        sta_opts="$sta_opts,pb"
+    fi
     log "mounting the station driver as $sta_if (the stack stalls during the download)."
-    if ! bounded 60 "$state/sta-mount.txt" mount -T io-pkt -o \
-            "lan=$sta_lan,mac=$ap_mac,helper=$helper,firmware=$image" "$sta_driver" ||
+    if ! bounded 60 "$state/sta-mount.txt" mount -T io-pkt -o "$sta_opts" "$sta_driver" ||
             ! wait_present 20 "$sta_if"; then
         fail_start "the station driver did not attach ($(cat "$state/sta-mount.txt")); no access point and no station. Restart the unit, or run stop to re-mount the factory driver."
     fi
@@ -1218,6 +1227,10 @@ cmd_status() {
             sed -n -e '/^state=/p' -e '/connects=/p' -e '/^rsn=/p' "$state/status-ctl.txt" |
                 sed -e 's/^/sta:   /'
             grep -q '^state=associated' "$state/status-ctl.txt" || bad PARTIAL "not associated"
+            # The engine's state and first counters; a driver without it answers nothing.
+            bounded 10 "$state/status-engine.txt" "$ctl" -i "$sta_if" engine &&
+                sed -n -e '/^engine=/p' -e '/^errors=/p' "$state/status-engine.txt" |
+                sed -e 's/^/sta:   /'
         else
             bad PARTIAL "the control tool did not answer"
         fi
