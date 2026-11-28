@@ -23,7 +23,9 @@ READMEs. The research, evidence and validation limits are in
 commit `c242251`, on top of `0e27791`) with the same QNX 6.3.2 SDK and build
 scripts; at `0e27791` that set-up reproduces the earlier binaries byte for
 byte. The fork adds the FPGA packet-engine (DMA) path, mount option `pb`, and
-a read-only radio report at start. `sta-install.sh` lists the `0e27791`
+a read-only radio report at start. Its complete source is in this module's
+`source/mmi3g-wifi-sta-c242251.tar.gz` (in the repository, not on the card),
+which rebuilds all three byte for byte; see `source/README.md`. `sta-install.sh` lists the `0e27791`
 binaries as an earlier build, so an installed copy upgrades. See the README,
 "Packet engine".
 

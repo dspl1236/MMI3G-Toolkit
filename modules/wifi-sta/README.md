@@ -16,9 +16,12 @@ set and `txpd` layout. See
 The original work, with its source, build and evidence, is in
 **[chundla/mmi3g-wifi-sta](https://github.com/chundla/mmi3g-wifi-sta)** and
 **[chundla/qnx632-openssh](https://github.com/chundla/qnx632-openssh)**.
-This module packages their binaries and on-unit scripts. Both repositories
-rebuild every binary byte for byte; [payload/SOURCES.md](payload/SOURCES.md)
-lists each file's source, checksum and licence.
+This module packages their binaries and on-unit scripts. The station
+driver, control tool and probe come from a fork that adds the packet
+engine (see "Packet engine" below); its complete source is bundled in
+[source/](source/README.md). Every binary rebuilds byte for byte from its
+source; [payload/SOURCES.md](payload/SOURCES.md) lists each file's source,
+checksum and licence.
 
 ## Status: alpha, one unit
 

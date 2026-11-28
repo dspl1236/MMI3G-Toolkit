@@ -1225,15 +1225,15 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 11617
+                    "size": 11796
                 },
                 {
                     "path": "module.json",
-                    "size": 2579
+                    "size": 2709
                 },
                 {
                     "path": "payload/CKSUMS",
-                    "size": 807
+                    "size": 806
                 },
                 {
                     "path": "payload/LICENSES/GPL-2.0.txt",
@@ -1261,7 +1261,7 @@
                 },
                 {
                     "path": "payload/SOURCES.md",
-                    "size": 3806
+                    "size": 3987
                 },
                 {
                     "path": "payload/WifiClient.esd",
@@ -1330,6 +1330,14 @@
                 {
                     "path": "scripts/wifi_sta_run.sh",
                     "size": 14934
+                },
+                {
+                    "path": "source/README.md",
+                    "size": 1881
+                },
+                {
+                    "path": "source/mmi3g-wifi-sta-c242251.tar.gz",
+                    "size": 491575
                 }
             ]
         }

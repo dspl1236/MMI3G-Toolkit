@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -66,6 +67,22 @@ class Payload(unittest.TestCase):
         for line in ('devn-mv8688sta.so 3938534867 64931', 'mv8688-ctl 3277080864 11450',
                      'mv8688-probe 2747790827 77195', 'sta-mode.sh 3055985812 55335'):
             self.assertIn(line, older)
+
+    def test_the_engine_drivers_source_is_bundled_beside_the_payload(self):
+        source = PAYLOAD.parent / 'source'
+        archive = source / 'mmi3g-wifi-sta-c242251.tar.gz'
+        self.assertEqual(cksum(archive), '3191683562 491575')
+        with tarfile.open(archive) as tar:
+            names = set(tar.getnames())
+        for name in ('LICENSE', 'wifi-sta/pb.c', 'wifi-sta/pblink.c',
+                     'wifi-sta/devn-mv8688sta.c', 'wifi-sta/build-driver.sh',
+                     'wifi-sta/build-probe.sh'):
+            self.assertIn('mmi3g-wifi-sta-c242251/' + name, names)
+        readme = (source / 'README.md').read_text()
+        for name in ('devn-mv8688sta.so', 'mv8688-ctl', 'mv8688-probe'):
+            self.assertIn(f'| `{name}` | `{cksum(PAYLOAD / name)}` |', readme)
+        self.assertIn('source/mmi3g-wifi-sta-c242251.tar.gz',
+                      (PAYLOAD / 'SOURCES.md').read_text())
 
     def test_the_gem_files_are_the_ones_gem_install_pins(self):
         text = (PAYLOAD / 'gem-install.sh').read_text()
