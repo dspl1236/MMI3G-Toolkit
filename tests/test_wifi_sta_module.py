@@ -48,6 +48,25 @@ class Payload(unittest.TestCase):
             name, _mode, s, z = line.split()
             self.assertEqual(cksum(PAYLOAD / name), f'{s} {z}', name)
 
+    def test_the_station_mounts_with_the_engine_unless_the_marker_says_off(self):
+        text = (PAYLOAD / 'sta-mode.sh').read_text()
+        self.assertIn('engine_off_marker=/mnt/efs-persist/wifi-sta/gem/engine-off\n', text)
+        block = text[text.index('    sta_opts="lan=$sta_lan'):]
+        block = block[:block.index('wait_present 20')]
+        self.assertIn('if [ -e "$engine_off_marker" ]; then', block)
+        self.assertIn('    else\n        sta_opts="$sta_opts,pb"\n    fi', block)
+        self.assertIn('mount -T io-pkt -o "$sta_opts" "$sta_driver"', block)
+        # The pinned driver is one that knows the option.
+        self.assertIn(b'pb', (PAYLOAD / 'devn-mv8688sta.so').read_bytes())
+
+    def test_an_installed_0e27791_driver_counts_as_an_earlier_build(self):
+        text = (PAYLOAD / 'sta-install.sh').read_text()
+        older = text[text.index("older='") + len("older='"):]
+        older = older[:older.index("'")].splitlines()
+        for line in ('devn-mv8688sta.so 3938534867 64931', 'mv8688-ctl 3277080864 11450',
+                     'mv8688-probe 2747790827 77195', 'sta-mode.sh 3055985812 55335'):
+            self.assertIn(line, older)
+
     def test_the_gem_files_are_the_ones_gem_install_pins(self):
         text = (PAYLOAD / 'gem-install.sh').read_text()
         esd = re.search(r"^esd_sum='([^']+)'", text, re.M).group(1)

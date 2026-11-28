@@ -9,14 +9,23 @@ READMEs. The research, evidence and validation limits are in
 
 | File | POSIX `cksum` | Source | Licence |
 | --- | --- | --- | --- |
-| `devn-mv8688sta.so` | `3938534867 64931` | mmi3g-wifi-sta `wifi-sta/build-driver.sh` | GPL-2.0-only (`LICENSES/GPL-2.0.txt`) |
-| `mv8688-ctl` | `3277080864 11450` | mmi3g-wifi-sta `wifi-sta/build-driver.sh` | GPL-2.0-only |
-| `mv8688-probe` | `2747790827 77195` | mmi3g-wifi-sta `wifi-sta/build-probe.sh` | GPL-2.0-only |
+| `devn-mv8688sta.so` | `1369796450 94787` | mmi3g-wifi-sta fork, branch `dspl/dma` (`c242251`), `wifi-sta/build-driver.sh` | GPL-2.0-only (`LICENSES/GPL-2.0.txt`) |
+| `mv8688-ctl` | `2934755610 12583` | mmi3g-wifi-sta fork, branch `dspl/dma` (`c242251`), `wifi-sta/build-driver.sh` | GPL-2.0-only |
+| `mv8688-probe` | `2163836261 98925` | mmi3g-wifi-sta fork, branch `dspl/dma` (`c242251`), `wifi-sta/build-probe.sh` | GPL-2.0-only |
 | `wpa_supplicant` | `2366746706 491332` | wpa_supplicant 2.11 with mmi3g-wifi-sta `wifi-sta/wpa/` (`build-wpa.sh`) | BSD-3-Clause (`LICENSES/wpa_supplicant-COPYING.txt`, `LICENSES/mmi3g-wifi-sta-BSD-3-Clause.txt`) |
 | `jitter-egd` | `2336099037 35856` | qnx632-openssh `build-jitter.sh`, Jitterentropy 3.7.0 | BSD-2-Clause (`LICENSES/qnx632-openssh-BSD-2-Clause.txt`), Jitterentropy BSD-3-Clause (`LICENSES/jitterentropy-LICENSE.bsd.txt`) |
 | `sd8688.bin` | `251454034 259172` | [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware) `mrvl/sd8688.bin` (checked against commit `08624cd0`) | `LICENSES/LICENCE.Marvell` |
 | `sd8688_helper.bin` | `1538620194 2616` | linux-firmware `mrvl/sd8688_helper.bin` | `LICENSES/LICENCE.Marvell` |
 | `sta-mode.sh`, `sta-boot.sh`, `boot-launch.sh`, `sta-install.sh`, `gem-install.sh`, `lan-mode.sh`, `WifiClient.esd`, `gem.sh` | see `CKSUMS` | mmi3g-wifi-sta `wifi-sta/` | GPL-2.0-only |
+
+**Packet-engine driver (2026-11-28).** `devn-mv8688sta.so`, `mv8688-ctl` and
+`mv8688-probe` are built from a fork of mmi3g-wifi-sta (branch `dspl/dma`,
+commit `c242251`, on top of `0e27791`) with the same QNX 6.3.2 SDK and build
+scripts; at `0e27791` that set-up reproduces the earlier binaries byte for
+byte. The fork adds the FPGA packet-engine (DMA) path, mount option `pb`, and
+a read-only radio report at start. `sta-install.sh` lists the `0e27791`
+binaries as an earlier build, so an installed copy upgrades. See the README,
+"Packet engine".
 
 **Changed here from `0e27791`:** `sta-mode.sh`, `lan-mode.sh` and
 `sta-install.sh` (and this module's `scripts/wifi_sta_run.sh`) also accept

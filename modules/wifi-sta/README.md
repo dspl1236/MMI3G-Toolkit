@@ -186,6 +186,23 @@ station gives up the old address and its default route and asks for a new
 lease, and the SSH and inbound rules follow it. At start-up the station
 still stays off while the wired adapter (en5) is present.
 
+## Packet engine (faster, lighter Wi-Fi)
+
+The driver moves frames through the FPGA's packet engine (DMA), as the
+factory access-point driver does, instead of reading every word by hand.
+On the test A6 (2026-11-28) that gave 12 Mbit/s from a LAN host with
+`io-pkt` at about 28 % CPU, against about 7 Mbit/s at about 50 % for the
+word-by-word path; WPA2, DHCP and a reconnect all ran through it. With a
+weak signal both paths slow down alike: the car's antenna is built for the
+cabin, so park within good range of the access point.
+
+- It is on by default. If the engine does not start, the driver falls
+  back to the word-by-word path by itself.
+- To keep the word-by-word path, create the empty file
+  `/mnt/efs-persist/wifi-sta/gem/engine-off` and restart.
+- `sta-mode.sh status` shows the engine's state and error count; the
+  start-up log (`sloginfo`) shows the radio's transmit power and antenna.
+
 ## If something goes wrong
 
 - Each step logs to `var/install-*.log` on the card and stops at the first

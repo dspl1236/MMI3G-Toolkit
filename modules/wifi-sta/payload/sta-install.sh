@@ -54,21 +54,25 @@ sshd=/mnt/ssh/sbin/sshd
 openssh_start=$persistence/openssh/start.sh
 # sta-mode.sh's lock: station mode is running.
 sta_lock=/fs/tmpfs/mmi-sta/lock
-# name, mode, cksum. The binaries are the ones the 7.3 run used; jitter-egd
-# is qnx632-openssh's, byte for byte.
-files='devn-mv8688sta.so 700 3938534867 64931
-mv8688-ctl 700 3277080864 11450
-mv8688-probe 700 2747790827 77195
+# name, mode, cksum. The driver, control tool and probe are the packet-engine
+# build (2026-11-28 car runs); jitter-egd is qnx632-openssh's, byte for byte.
+files='devn-mv8688sta.so 700 1369796450 94787
+mv8688-ctl 700 2934755610 12583
+mv8688-probe 700 2163836261 98925
 sd8688_helper.bin 600 1538620194 2616
 sd8688.bin 600 251454034 259172
 wpa_supplicant 700 2366746706 491332
 jitter-egd 700 2336099037 35856
-sta-mode.sh 700 3055985812 55335
+sta-mode.sh 700 1667497966 56059
 sta-boot.sh 700 4201762923 4507
 boot-launch.sh 700 898658748 853'
 # Earlier builds' sums of files this build replaces: an install upgrades
 # them, and remove takes them out as its own.
-older='sta-mode.sh 2913500418 43139
+older='devn-mv8688sta.so 3938534867 64931
+mv8688-ctl 3277080864 11450
+mv8688-probe 2747790827 77195
+sta-mode.sh 3055985812 55335
+sta-mode.sh 2913500418 43139
 sta-mode.sh 3337595432 45937
 sta-mode.sh 2285213847 47091
 sta-mode.sh 4237717798 47633
