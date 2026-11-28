@@ -221,7 +221,7 @@ const MODULES_DISPLAY = [
   { id: "wifi-sta", name: "Wi-Fi client", status: "alpha",
     desc: "Join your phone's hotspot or home Wi-Fi instead of running the car's access point.",
     compat: ["3G+"], category: "net",
-    prereq: null, detail: "Ships a new 88W8688 station driver, wpa_supplicant 2.11, jitter-egd and Marvell's linux-firmware station firmware (from chundla/mmi3g-wifi-sta). Installs to the HDD, adds the WifiClient GEM screen and a start-up block in lsd.sh, and sets the factory LAN-mode flag so online services use the hotspot. Put wifi-sta/hotspot.conf (see hotspot.conf.example) on the card. Refuses on firmware other than the tested K0942 unit's. Station mode removes the car's access point until a restart. Alpha: one unit." },
+    prereq: null, detail: "Ships a new 88W8688 station driver that moves frames through the FPGA's packet engine (DMA; about 12 Mbit/s at a third of the CPU per Mbit/s on the test A6, falling back to the older path by itself), wpa_supplicant 2.11, jitter-egd and Marvell's linux-firmware station firmware (from chundla/mmi3g-wifi-sta and a fork whose source ships in the module). Installs to the HDD, adds the WifiClient GEM screen and a start-up block in lsd.sh, and sets the factory LAN-mode flag so online services use the hotspot. Put wifi-sta/hotspot.conf (see hotspot.conf.example) on the card. Refuses on firmware other than the tested K0942 unit's. Station mode removes the car's access point until a restart. Alpha: one unit." },
   { id: "can-scanner", name: "CAN scanner", status: "alpha",
     desc: "Scans CAN addresses to find RPM, boost, coolant and speed.",
     compat: ["3G", "3G+", "RNS-850"], category: "diag",
