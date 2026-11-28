@@ -32,6 +32,10 @@
 #   telnet-on-hotspot marker); with none, the list stays as it is.
 # Remove: put an empty file wifi-sta/REMOVE on the card. The LAN-mode
 #   flag stays (wifi-sta/lan-mode.sh disable removes it).
+# Check only: put an empty file wifi-sta/CHECK on the card (it wins over
+#   REMOVE). Reports whether this unit has what the station needs (the
+#   factory files, the start-up script, the HDD, the radio module through
+#   the probe's read-only guard) and changes nothing on the unit.
 #
 # Every step is one of the bundled scripts, each with its own checks,
 # rollback and status. This file runs them in order, each under a time
@@ -55,6 +59,7 @@ pay="${SDPATH}/wifi-sta"
 card_conf="${pay}/hotspot.conf"
 card_options="${pay}/options"
 remove_flag="${pay}/REMOVE"
+check_flag="${pay}/CHECK"
 sums="${pay}/CKSUMS"
 run=/fs/tmpfs
 persistence=/mnt/persistence
@@ -65,12 +70,18 @@ inbound_file=$gem_dir/inbound
 telnet_marker=$gem_dir/telnet-on-hotspot
 inbound_max=16
 flag=/HBpersistence/DLinkReplacesPPP
-# The factory files the station was validated with, on one unit (9411,
-# HN+R_US_AU_K0942_3, MU 1038). sta-mode.sh refuses to start without them.
+# The factory files the station was validated with (9411, HN+R_US_AU_K0942_3,
+# MU 1038). The same files, byte for byte, ship in HN+R K0942_4 (EU, MU9411)
+# and K0942_6 (MU9498). sta-mode.sh refuses to start without them.
 driver=/lib/dll/devnp-mv8688uap.so
 driver_sum='1022510863 93538'
 dhcp_client=/usr/sbin/dhcp.client
 dhcp_client_sum='263280565 57048'
+# The RNS-850 (v711, MU9478) carries the same two programs, differing only in
+# the ELF program headers' load addresses (p_paddr) that mkifs stamps per
+# image: compared offline, not yet run on an RNS-850.
+driver_sum_rns850='1434548109 93538'
+dhcp_client_sum_rns850='3280025194 57048'
 dhcp_up=/etc/dhcp/dhcp-up
 dhcp_up_sum='3046797907 6292'
 # DrGER's LTE dhcp-up (20230218), which many 3G+ units run instead; it gives a
@@ -151,18 +162,102 @@ check_card() {
 
 check_unit() {
     [ "$(uname -s)" = QNX ] || fail "run this on the MMI"
-    for f in "$driver $driver_sum" "$dhcp_client $dhcp_client_sum"; do
-        set -- $f
-        if [ "$(sum_of "$1")" != "$2 $3" ]; then
-            fail "$1 is $(sum_of "$1"), not the $2 $3 the station was validated with; this firmware is not supported, nothing was changed"
-        fi
-    done
+    case "$(sum_of "$driver")" in
+        "$driver_sum"|"$driver_sum_rns850") ;;
+        *) fail "$driver is $(sum_of "$driver"), not the $driver_sum the station was validated with (nor the RNS-850's $driver_sum_rns850); this firmware is not supported, nothing was changed" ;;
+    esac
+    case "$(sum_of "$dhcp_client")" in
+        "$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;
+        *) fail "$dhcp_client is $(sum_of "$dhcp_client"), not the $dhcp_client_sum the station was validated with (nor the RNS-850's $dhcp_client_sum_rns850); this firmware is not supported, nothing was changed" ;;
+    esac
     case "$(sum_of "$dhcp_up")" in
         "$dhcp_up_sum") say "the factory driver, dhcp.client and dhcp-up are the validated ones" ;;
         "$dhcp_up_drger_sum") say "the factory driver and dhcp.client are the validated ones; dhcp-up is DrGER's LTE one (accepted)" ;;
         *) fail "$dhcp_up is $(sum_of "$dhcp_up"), neither the factory $dhcp_up_sum nor DrGER's LTE $dhcp_up_drger_sum; nothing was changed" ;;
     esac
     [ -d "$persistence" ] || fail "${persistence} is absent (no HDD); nothing was changed"
+}
+
+# The card's CHECK mode: each check an install would make, reported OK or NO
+# without stopping at the first, plus the radio module through the probe's
+# guard (-n maps its registers read-only and writes nothing). The probe runs
+# from a copy in RAM ($run), removed after. Nothing on the unit changes.
+chk_ok() {
+    say "check OK: $*"
+}
+
+chk_no() {
+    say "check NO: $*"
+    chk_bad=1
+}
+
+check_only() {
+    progress "checking only"
+    chk_bad=0
+    [ "$(uname -s)" = QNX ] || fail "run this on the MMI"
+    check_card
+    say "train: $(cat /dev/shmem/sw_trainname.txt 2>/dev/null)"
+    case "$(sum_of "$driver")" in
+        "$driver_sum") chk_ok "$driver is the factory driver the station was validated with" ;;
+        "$driver_sum_rns850") chk_ok "$driver is the RNS-850's build of the validated driver (same code; not yet run on an RNS-850)" ;;
+        *) chk_no "$driver is $(sum_of "$driver"), a factory driver this module does not know" ;;
+    esac
+    case "$(sum_of "$dhcp_client")" in
+        "$dhcp_client_sum") chk_ok "$dhcp_client is the validated factory one" ;;
+        "$dhcp_client_sum_rns850") chk_ok "$dhcp_client is the RNS-850's build of the validated one" ;;
+        *) chk_no "$dhcp_client is $(sum_of "$dhcp_client"), one this module does not know" ;;
+    esac
+    case "$(sum_of "$dhcp_up")" in
+        "$dhcp_up_sum") chk_ok "$dhcp_up is the factory one" ;;
+        "$dhcp_up_drger_sum") chk_ok "$dhcp_up is DrGER's LTE one (accepted)" ;;
+        *) chk_no "$dhcp_up is $(sum_of "$dhcp_up"), neither the factory nor DrGER's LTE one" ;;
+    esac
+    if [ -d "$persistence" ]; then
+        chk_ok "the HDD is mounted (${persistence})"
+    else
+        chk_no "${persistence} is absent (no HDD)"
+    fi
+    chk_lsd="${efs_system}/lsd/lsd.sh"
+    if [ ! -f "$chk_lsd" ]; then
+        chk_no "$chk_lsd is missing"
+    elif [ "$(sed -n 1p "$chk_lsd")" != '#!/bin/ksh' ]; then
+        chk_no "$chk_lsd does not begin with #!/bin/ksh"
+    elif ! "$ksh" -n "$chk_lsd" 2>/dev/null; then
+        chk_no "$chk_lsd does not parse"
+    elif grep -q -i -e 'wifi-sta' -e 'sta-boot' "$chk_lsd"; then
+        chk_ok "$chk_lsd already holds the station's start-up block"
+    else
+        chk_ok "$chk_lsd can take the station's start-up block"
+    fi
+    if [ -f "$flag" ]; then
+        say "LAN-mode flag: set"
+    else
+        say "LAN-mode flag: not set (an install sets it)"
+    fi
+    chk_probe="${run}/wifi-sta-check-probe.$$"
+    if cp "${pay}/mv8688-probe" "$chk_probe" 2>/dev/null && chmod 700 "$chk_probe"; then
+        say "\$ mv8688-probe -n (read-only)"
+        chk_out=$(bounded /dev/null "$chk_probe" -n 2>&1)
+        chk_rc=$?
+        rm -f "$chk_probe"
+        echo "$chk_out"
+        case $chk_out in
+            *'verdict=REFUSED the module is in use'*)
+                chk_ok "the radio module answers as the station expects (a driver holds it, as it should)" ;;
+            *'verdict=GUARD-PASS'*)
+                chk_ok "the radio module answers and is idle" ;;
+            *) chk_no "the radio module did not answer as the station expects (probe exit ${chk_rc})" ;;
+        esac
+    else
+        rm -f "$chk_probe"
+        chk_no "could not copy the probe to ${run}"
+    fi
+    if [ "$chk_bad" = 0 ]; then
+        say "RESULT: OK, check only: this unit has what the station needs. Nothing was changed."
+        return 0
+    fi
+    say "RESULT: FAILED, check only: see the check NO lines. Nothing was changed."
+    exit 2
 }
 
 # read_options: checks wifi-sta/options and sets opt_startup (client, ap or
@@ -363,7 +458,10 @@ remove_all() {
 }
 
 say "card ${SDPATH}; unit clock $(date) (may count from start-up)"
-if [ -f "$remove_flag" ]; then
+if [ -f "$check_flag" ]; then
+    say "mode: check only (${check_flag} is on the card); nothing will be changed"
+    check_only
+elif [ -f "$remove_flag" ]; then
     say "mode: remove (${remove_flag} is on the card)"
     remove_all
 else

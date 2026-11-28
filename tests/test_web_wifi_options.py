@@ -37,6 +37,7 @@ WIFI_FUNCTIONS = (
     'parseExtraPorts',
     'wifiAllowLines',
     'renderWifiOptions',
+    'wifiFormState',
 )
 WEB_HEADER = '# Made by the MMI3G-Toolkit web builder (keys derived as wpa_passphrase does).\n'
 
@@ -133,6 +134,20 @@ class WebWifiOptionsTests(unittest.TestCase):
         self.assertTrue(all(problems[5:8]), problems)     # 5 chars, 64 chars, non-ASCII
         self.assertIsNone(problems[8])
         self.assertIsNone(problems[9])
+
+    def test_check_only_needs_no_networks_and_the_normal_form_still_does(self):
+        empty = ('{ nets: [{ id: 1, ssid: "", pass: "" }], keep: false, cleared: false, join: true, '
+                 'ping: true, telnet: false, extra: "tcp 99999", advanced: false, check: %s }')
+        checked = self.run_js('return wifiFormState(%s).issues;' % (empty % 'true'))
+        self.assertEqual(checked, [])
+        normal = self.run_js('return wifiFormState(%s).issues;' % (empty % 'false'))
+        self.assertIn('Wi-Fi client needs its networks set', normal)
+
+    def test_a_check_only_build_writes_an_empty_check_file_and_nothing_else(self):
+        html = (REPO_ROOT / 'docs' / 'app' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('wifiFiles = wifi.check ? { check: true, hotspotConf: null, options: null } : {', html)
+        self.assertIn('files.push({ path: "wifi-sta/CHECK", bytes: new Uint8Array(0) });', html)
+        self.assertIn('const nets = wifi.keep || wifi.check ? [] : wifi.nets;', html)
 
     def test_options_defaults(self):
         out = self.run_js('return renderWifiOptions({ joinAtStartup: true, ping: true, telnet: false, extraPorts: "" });')
