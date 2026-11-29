@@ -1061,6 +1061,36 @@
                 }
             ]
         },
+        "quick-health": {
+            "status": "alpha",
+            "description": "A 20-second look at the unit: firmware, GEM, free space, the network (route, internet, name lookups) and the Wi-Fi client. Read only; writes only its report to the card.",
+            "standalone": true,
+            "run_script": "quick_health.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/QuickHealth",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": false,
+            "compatible": [
+                "MMI3G",
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 842
+                },
+                {
+                    "path": "scripts/quick_health.sh",
+                    "size": 5188
+                }
+            ]
+        },
         "region-audit": {
             "status": "planned",
             "description": "Read-only region and VZE/TSR audit. Shows live region-related persistence values in GEM and writes a structured audit report to SD card.",

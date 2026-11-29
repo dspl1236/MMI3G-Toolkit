@@ -86,6 +86,7 @@ See [docs/SUPPORTED_VEHICLES.md](docs/SUPPORTED_VEHICLES.md) for full details.
 | Module | Status | Description |
 |--------|--------|-------------|
 | **system-info** | ✅ Tested | One-shot system reporter — full MMI state dump to SD: identity and variant, credentials, persistence and shared memory, nav database and maps, HDD, network and reachability, processes and logs (it absorbed password-finder, variant-dump, persistence-dump, map-parser and the network check) |
+| **quick-health** | 🧪 Alpha | A 20-second read-only check: firmware, GEM, free space, network (route, internet, name lookups) and the Wi-Fi client; the report goes to `var/health/` and the web builder's **Check card** tab reads it |
 | **gem-activator** ⚠️ | ✅ Tested | GEM infrastructure setup. **Setting the enable bit requires VCDS/ODIS** — adaptation 5F channel 6 = 1 |
 | **gauges-dashboard** | ✅ Tested | Live telemetry — battery voltage, GPS, system info, data logging |
 | **dtc-checker** | ✅ Tested | Read and display diagnostic trouble codes from the GEM |
@@ -186,6 +187,10 @@ Or use the **[web app](https://dspl1236.github.io/MMI3G-Toolkit/app/)** — no P
 6. Open the Green Engineering Menu (hold **CAR + BACK** on C7, or **CAR + SETUP** on older models)
 7. Your new screens appear in the GEM menu
 
+### Check what a card did
+
+Back at the computer, open the web builder's **Check card** tab and pick the card. It reads the card in the browser (nothing is uploaded) and shows each run: which modules finished, which failed or did not finish and their last lines, how far a System info report got, and the Quick health results. It flags private files still on the card (Wi-Fi keys, the password-file copies) and can delete them, or clear the old card while keeping `var/` and `toolkit-card.txt`, in Chrome or Edge. **Copy a report to share for help** leaves out keys, passwords, the VIN, SIM numbers and MAC addresses.
+
 ### Uninstall
 
 ```bash
@@ -218,8 +223,9 @@ MMI3G-Toolkit/
 │   ├── copie_scr_plain.sh       # Launcher template (auto-encoded)
 │   ├── platform.sh              # QNX shims, variant detection, logstamp + module-completion/timeout helpers
 │   └── uninstall.sh             # Universal uninstaller
-├── modules/                     # 23 modules
+├── modules/                     # 24 modules
 │   ├── system-info/             # One-shot system state dump to SD
+│   ├── quick-health/            # 20-second read-only health report
 │   ├── gem-activator/           # engdefs/ setup (enable bit still needs VCDS)
 │   ├── gauges-dashboard/        # Live telemetry — voltage, GPS, data logging
 │   ├── dtc-checker/             # Read diagnostic trouble codes
