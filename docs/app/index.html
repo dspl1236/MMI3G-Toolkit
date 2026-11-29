@@ -127,6 +127,8 @@
 
     .splash { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; max-width: 1100px; margin: 0 auto; padding: 20px; }
     .box { padding: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; }
+    .checkcard { max-width: 820px; margin: 0 auto; padding: 20px; }
+    .checkcard .row { align-items: flex-start; }
     input[type="range"] { height: 4px; accent-color: var(--red); width: 100%; }
     ::selection { background: rgba(196,30,58,0.3); }
     ::-webkit-scrollbar { width: 6px; }
@@ -198,6 +200,10 @@ const MODULES_DISPLAY = [
     desc: "Full read-only report of the unit, with a backup of its settings.",
     compat: ["3G", "3G+", "RNS-850"], category: "diag", primary: true,
     prereq: null, detail: "21-section report: system identity, GEM state, activation/FSC, credentials + sweep, storage, network, installed mods, HBpersistence backup, processes, syslog, nav DB/map/acios_db.ini, credential sweep, CVALUE/FSC file backup, QNX kernel + IPC/DSP/MOST/CAN bus topology. Consolidates system-info + password-finder + variant-dump + persistence-dump + map-parser." },
+  { id: "quick-health", name: "Quick health", status: "alpha",
+    desc: "A 20-second check of the unit: firmware, GEM, free space, network and the Wi-Fi client.",
+    compat: ["3G", "3G+", "RNS-850"], category: "diag",
+    prereq: null, detail: "Writes a short report to var/health/ on the card and changes nothing on the unit. It shows the firmware train and variant, whether the GEM is enabled, free space on the HDD, efs-system, efs-persist and the navigation disk, the default route with gateway, internet and name-lookup pings, and the Wi-Fi client's status and lease. Every command has a time limit. Read the result on the Check card tab. Use System info when you need everything." },
   { id: "gem-activator", name: "GEM activator", status: "tested",
     desc: "Turns on the Green Engineering Menu from the card, without VCDS.",
     compat: ["3G", "3G+", "RNS-850"], category: "system",
@@ -634,6 +640,174 @@ function cardStamp(selected, manifest) {
     "builder: web (manifest " + (manifest.generated || "?") + ", " + (manifest.branch || "?") + ")",
     "modules: " + Array.from(selected).join(" "),
     ""].join("\n");
+}
+
+// ============================================================
+// Check card: a returned card read in this browser (nothing is uploaded).
+// The pure parts are here; the CheckCard tab below reads the files.
+// ============================================================
+
+// toolkit-card.txt -> { built, builder, modules[] }, or null.
+function parseCardStampText(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  if (lines[0] !== "MMI3G-Toolkit card") return null;
+  const out = { built: "", builder: "", modules: [] };
+  for (const l of lines.slice(1)) {
+    const i = l.indexOf(": ");
+    if (i < 0) continue;
+    const k = l.slice(0, i).trim(), v = l.slice(i + 2).trim();
+    if (k === "built") out.built = v;
+    else if (k === "builder") out.builder = v;
+    else if (k === "modules") out.modules = v ? v.split(/\s+/) : [];
+  }
+  return out;
+}
+
+// One var/install-*.log: the train, each module's outcome and its problem
+// lines, and how the run ended. outcome: ok | failed | ran (an older card's
+// "standalone script executed" with no verdict line) | unfinished.
+function parseInstallLog(text) {
+  const run = { kind: "install", train: "", clock: "", modules: [], end: "unfinished", cardFailed: false };
+  const byName = {};
+  const mod = (name) => byName[name] || (byName[name] = (() => {
+    const m = { name, outcome: "unfinished", result: "", problems: [], tail: [] };
+    run.modules.push(m);
+    return m;
+  })());
+  let cur = null, afterHeader = false;
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const l = raw.replace(/\s+$/, "");
+    let m;
+    if (/^ MMI3G-Toolkit (Installer|Uninstaller)/.test(l)) { afterHeader = true; if (/Uninstaller/.test(l)) run.kind = "uninstall"; continue; }
+    if (afterHeader) { run.clock = l.trim(); afterHeader = false; continue; }
+    if ((m = /^ Train: (.*)$/.exec(l))) { run.train = m[1].trim(); continue; }
+    if ((m = /^\[MODULE\] Installing (.+?)\.\.\.$/.exec(l))) { cur = mod(m[1]); continue; }
+    if ((m = /^\[OK\] (\S+) installed$/.exec(l))) { mod(m[1]).outcome = "ok"; cur = null; continue; }
+    if ((m = /^\[FAIL\] (\S+) did not install$/.exec(l))) { mod(m[1]).outcome = "failed"; cur = null; continue; }
+    if ((m = /^\[OK\] (\S+) standalone script executed$/.exec(l))) { const x = mod(m[1]); if (x.outcome === "unfinished") x.outcome = "ran"; continue; }
+    if (/^ Installation Complete/.test(l) || /^ Uninstall complete/.test(l)) { run.end = "complete"; cur = null; continue; }
+    if (/^ Installation FAILED/.test(l)) { run.end = "failed"; cur = null; continue; }
+    if (/the card did not finish cleanly/.test(l)) { run.cardFailed = true; continue; }
+    if ((m = /^\[([A-Za-z0-9_-]+)\] RESULT: (.*)$/.exec(l))) { mod(m[1]).result = m[2]; }
+    if (cur) {
+      cur.tail.push(l);
+      if (cur.tail.length > 12) cur.tail.shift();
+      if ((/\b(FAILED|ERROR)\b|\[FAIL\]|check NO|refused|not supported|timed out/.test(l)) &&
+          cur.problems.length < 12 && cur.problems.indexOf(l) < 0) cur.problems.push(l);
+    }
+  }
+  // A module that finished OK keeps no problem lines (status text such as
+  // "2 refused or FAIL" is not a problem); an unfinished one keeps its last
+  // non-blank lines.
+  run.modules.forEach((x) => {
+    if (x.outcome === "ok" || x.outcome === "ran") { x.tail = []; x.problems = []; }
+    else x.tail = x.tail.filter((t) => t.trim() !== "");
+  });
+  return run;
+}
+
+// A System info report: which of its sections it reached and whether it ended.
+function parseSysinfoReport(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const out = { sections: [], last: null, complete: false, train: "" };
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^  (\d+)\. (.+)$/.exec(lines[i]);
+    if (m && i > 0 && /^=+$/.test(lines[i - 1])) {
+      const s = { n: Number(m[1]), title: m[2].trim() };
+      out.sections.push(s);
+      out.last = s;
+    }
+    if (/^#  End of System Information Report/.test(lines[i])) out.complete = true;
+    if (lines[i] === "--- Software Train ---" && lines[i + 1]) out.train = lines[i + 1].trim();
+  }
+  return out;
+}
+
+// A quick-health report (var/health/health-*.txt): its "key: value" lines,
+// the interface lines, and whether it got to RESULT.
+function parseHealthReport(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const out = { fields: [], interfaces: [], complete: false, ok: lines[0] === "# MMI3G-Toolkit quick health" };
+  for (const l of lines.slice(1)) {
+    if (/^RESULT: done/.test(l)) { out.complete = true; continue; }
+    if (/^(interface |  address )/.test(l)) { out.interfaces.push(l.trim()); continue; }
+    const i = l.indexOf(": ");
+    if (i > 0) out.fields.push([l.slice(0, i), l.slice(i + 2)]);
+  }
+  return out;
+}
+
+// Text for "share for help": what ran and what went wrong, never whole files.
+// Keys, passwords, the VIN, SIM numbers and MAC addresses are replaced.
+function redactForShare(text) {
+  return String(text || "")
+    .replace(/^([A-Za-z0-9_.-]+):(\$\d\$|\*|!|x:)[^\n]*$/gm, "$1:<password line hidden>")
+    .replace(/\b(psk|password|passwd|passphrase|wpa_passphrase|pass|secret|token|key)(\s*[=:]\s*)("[^"]*"|\S+)/gi, "$1$2<hidden>")
+    .replace(/\bssid(\s*=\s*)("[^"]*"|\S+)/gi, "ssid$1<hidden>")
+    .replace(/\b[0-9a-fA-F]{64}\b/g, "<hidden key>")
+    .replace(/\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, "<MAC>")
+    .replace(/\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])[A-HJ-NPR-Z0-9]{17}\b/g, "<VIN>")
+    .replace(/\b\d{18,20}\b/g, "<SIM ID>")
+    .replace(/\b\d{15}\b/g, "<IMSI/IMEI>");
+}
+
+// The whole card, from { path: text } for the files read and the paths of
+// the rest: the stamp, every run newest first, System info reports, and the
+// sensitive files still on it.
+function checkCardSummary(texts, paths, currentManifestDate) {
+  const has = (p) => paths.indexOf(p) >= 0;
+  const out = { stamp: null, stampAge: "", runs: [], sysinfo: [], health: [], sensitive: [], notes: [] };
+  if (texts["toolkit-card.txt"] != null) out.stamp = parseCardStampText(texts["toolkit-card.txt"]);
+  if (out.stamp && currentManifestDate) {
+    const m = /^web \(manifest (\d{4}-\d\d-\d\d)/.exec(out.stamp.builder);
+    if (m && m[1] < currentManifestDate) out.stampAge = "older";
+    else if (m) out.stampAge = "current";
+  }
+  Object.keys(texts).filter((p) => /^var\/(un)?install-[^/]+\.log$/.test(p)).sort().reverse().forEach((p) => {
+    const r = parseInstallLog(texts[p]);
+    r.file = p;
+    out.runs.push(r);
+  });
+  Object.keys(texts).filter((p) => /^var\/sysinfo\/sysinfo-[^/]+\.txt$/.test(p)).sort().reverse().forEach((p) => {
+    const r = parseSysinfoReport(texts[p]);
+    r.file = p;
+    out.sysinfo.push(r);
+  });
+  Object.keys(texts).filter((p) => /^var\/health\/health-[^/]+\.txt$/.test(p)).sort().reverse().forEach((p) => {
+    const r = parseHealthReport(texts[p]);
+    r.file = p;
+    if (r.ok) out.health.push(r);
+  });
+  if (has("wifi-sta/hotspot.conf")) out.sensitive.push({ path: "wifi-sta/hotspot.conf", what: "Wi-Fi network keys (the install did not finish, or this card was never run)" });
+  if (has("wifi-sta/options")) out.sensitive.push({ path: "wifi-sta/options", what: "Wi-Fi client options (no secrets, but they belong to this car)" });
+  ["var/backup/shadow", "var/backup/passwd"].forEach((p) => { if (has(p)) out.sensitive.push({ path: p, what: "a copy of the unit's password file" }); });
+  if (!out.stamp && !out.runs.length && !out.sysinfo.length && !out.health.length) out.notes.push("No toolkit card files found here. Pick the card's top folder (the one with run.sh and var/).");
+  else if (!out.runs.length) out.notes.push("No install log in var/: this card has not run in a car yet, or it was removed before the log was written.");
+  return out;
+}
+
+// The share text: a summary and the problem lines, redacted.
+function checkCardShareText(summary) {
+  const s = summary || {};
+  const out = ["MMI3G-Toolkit card check"];
+  if (s.stamp) out.push("Card built " + s.stamp.built + " by " + s.stamp.builder + "; modules: " + (s.stamp.modules.join(" ") || "-"));
+  for (const r of s.runs || []) {
+    out.push("", r.file + ": train " + (r.train || "?") + ", " + (r.end === "complete" ? "finished" : r.end === "failed" ? "finished with a failure" : "did not finish"));
+    for (const m of r.modules) {
+      out.push("  " + m.name + ": " + m.outcome + (m.result ? " (" + m.result + ")" : ""));
+      m.problems.forEach((p) => out.push("    " + p));
+      if (m.outcome === "unfinished" && m.tail.length) { out.push("    last lines:"); m.tail.forEach((t) => out.push("      " + t)); }
+    }
+  }
+  for (const r of s.sysinfo || []) {
+    out.push("", r.file + ": " + (r.complete ? "complete" :
+      r.last ? "stopped in section " + r.last.n + " of 21 (" + r.last.title + ")" : "stopped before its first section"));
+  }
+  for (const r of s.health || []) {
+    out.push("", r.file + ": " + (r.complete ? "done" : "did not finish"));
+    r.fields.forEach(([k, v]) => out.push("  " + k + ": " + v));
+  }
+  return redactForShare(out.join("\n")) + "\n";
 }
 
 async function buildSdBundle(selected, onProgress, overrides, wifiFiles) {
@@ -1154,6 +1328,77 @@ function withPrereqs(s) {
 
 const h = React.createElement;
 
+// The files the checker reads; every other file is only listed.
+function checkCardWants(p) {
+  return p === "toolkit-card.txt" || /^var\/(un)?install-[^/]+\.log$/.test(p) ||
+    /^var\/sysinfo\/sysinfo-[^/]+\.txt$/.test(p) || /^var\/health\/health-[^/]+\.txt$/.test(p);
+}
+
+// A picked card folder (File System Access) -> { texts, paths }.
+async function readCardDirectory(dirHandle) {
+  const texts = {}, paths = [];
+  async function walk(dir, prefix, depth) {
+    for await (const [name, handle] of dir.entries()) {
+      const p = prefix + name;
+      if (handle.kind === "directory") {
+        if (depth < 4 && name !== "System Volume Information") await walk(handle, p + "/", depth + 1);
+        continue;
+      }
+      if (paths.length >= 5000) return;
+      paths.push(p);
+      if (checkCardWants(p)) {
+        const f = await handle.getFile();
+        if (f.size <= 4 * 1024 * 1024) texts[p] = await f.text();
+      }
+    }
+  }
+  await walk(dirHandle, "", 0);
+  return { texts, paths };
+}
+
+// The same from an <input webkitdirectory> pick (paths start with the
+// folder's own name, which is dropped).
+async function readCardFileList(fileList) {
+  const texts = {}, paths = [];
+  for (const f of Array.from(fileList || [])) {
+    const p = String(f.webkitRelativePath || f.name).split("/").slice(1).join("/");
+    if (!p || p.startsWith("System Volume Information/")) continue;
+    paths.push(p);
+    if (checkCardWants(p) && f.size <= 4 * 1024 * 1024) texts[p] = await f.text();
+  }
+  return { texts, paths };
+}
+
+// Deletes these card files (paths relative to the card); returns the ones gone.
+async function removeCardFiles(dirHandle, relPaths) {
+  const gone = [];
+  for (const rel of relPaths) {
+    const parts = rel.split("/");
+    try {
+      let dir = dirHandle;
+      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+      await dir.removeEntry(parts[parts.length - 1]);
+      gone.push(rel);
+    } catch (e) { /* already gone or locked: reported by what is missing from the list */ }
+  }
+  return gone;
+}
+
+// Everything at the card's top level except var/ (the logs), the stamp that
+// says which build made them (a rebuilt card writes a new one) and the
+// system folder; returns what was removed.
+async function clearOldCard(dirHandle) {
+  const names = [];
+  for await (const [name] of dirHandle.entries()) {
+    if (name !== "var" && name !== "toolkit-card.txt" && name !== "System Volume Information") names.push(name);
+  }
+  const gone = [];
+  for (const name of names) {
+    try { await dirHandle.removeEntry(name, { recursive: true }); gone.push(name); } catch (e) { /* reported below */ }
+  }
+  return { names, gone };
+}
+
 function Toggle({ on, onChange, label }) {
   return h("button", {
     type: "button", role: "switch", "aria-checked": on ? "true" : "false", "aria-label": label,
@@ -1280,6 +1525,126 @@ function WifiOptions({ wifi, setWifi, form, showErrors }) {
       form.extraProblems.map((p, i) => h("div", { key: i, className: "err" }, p)),
       form.allow.length > 16 && h("div", { className: "err" }, "At most 16 entries in all; this has " + form.allow.length),
       h("div", { className: "muted small", style: { marginTop: 4 } }, "Admitted only from the network the car joins.")
+    )
+  );
+}
+
+// The Check card tab: pick a card that ran in the car; everything is read
+// here and nothing leaves the browser.
+function CheckCard({ manifest }) {
+  const [state, setState] = useState({ phase: "idle", summary: null, error: null, done: null });
+  const dirRef = useRef(null);
+  const inputRef = useRef(null);
+  const chromium = typeof window !== "undefined" && "showDirectoryPicker" in window;
+  const show = (read) => setState({ phase: "read", summary: checkCardSummary(read.texts, read.paths, manifest && manifest.generated), error: null, done: null });
+  const pick = async () => {
+    if (!chromium) { if (inputRef.current) inputRef.current.click(); return; }
+    let dir;
+    try { dir = await window.showDirectoryPicker({ id: "mmi3g-sd-card", mode: "read" }); } catch (e) { return; }
+    dirRef.current = dir;
+    setState({ phase: "reading", summary: null, error: null, done: null });
+    try { show(await readCardDirectory(dir)); } catch (e) { setState({ phase: "idle", summary: null, error: String(e.message || e), done: null }); }
+  };
+  const fromInput = async (e) => {
+    dirRef.current = null;
+    setState({ phase: "reading", summary: null, error: null, done: null });
+    try { show(await readCardFileList(e.target.files)); } catch (err) { setState({ phase: "idle", summary: null, error: String(err.message || err), done: null }); }
+  };
+  const writable = async () => {
+    const dir = dirRef.current;
+    if (!dir) return null;
+    if ((await dir.requestPermission({ mode: "readwrite" })) !== "granted") return null;
+    return dir;
+  };
+  const reread = async (dir, done) => {
+    const read = await readCardDirectory(dir);
+    setState({ phase: "read", summary: checkCardSummary(read.texts, read.paths, manifest && manifest.generated), error: null, done });
+  };
+  const removeSensitive = async () => {
+    const s = state.summary;
+    const list = s.sensitive.map((x) => x.path);
+    if (!window.confirm("Delete these files from the card?\n\n" + list.join("\n") + "\n\nThey cannot be recovered from the card afterwards.")) return;
+    const dir = await writable();
+    if (!dir) return;
+    const gone = await removeCardFiles(dir, list);
+    await reread(dir, "Deleted " + gone.length + " of " + list.length + " file" + (list.length === 1 ? "" : "s") + ".");
+  };
+  const clearCard = async () => {
+    if (!window.confirm("Delete everything on the card except var/ (the logs) and toolkit-card.txt?\n\nThe card can then be rebuilt from the Modules tab without mixing old and new files. This cannot be undone.")) return;
+    const dir = await writable();
+    if (!dir) return;
+    const r = await clearOldCard(dir);
+    await reread(dir, "Cleared " + r.gone.length + " of " + r.names.length + " top-level item" + (r.names.length === 1 ? "" : "s") + "; var/ and toolkit-card.txt were kept.");
+  };
+  const copyShare = async () => {
+    const text = checkCardShareText(state.summary);
+    try { await navigator.clipboard.writeText(text); setState((st) => ({ ...st, done: "The report is copied. Paste it into a GitHub issue or a message." })); }
+    catch (e) { setState((st) => ({ ...st, done: "Copy it from the box below." })); }
+  };
+
+  const s = state.summary;
+  const badge = (outcome) => outcome === "ok" ? h("span", { className: "green" }, "OK")
+    : outcome === "ran" ? h("span", { className: "green" }, "ran")
+    : outcome === "failed" ? h("span", { style: { color: "var(--red)" } }, "FAILED")
+    : h("span", { className: "amber" }, "did not finish");
+  return h("div", { className: "checkcard" },
+    h("div", { className: "caps" }, "Check a card"),
+    h("div", { className: "rule" }),
+    h("p", null, "After a card has run in the car, pick it here to see what each module did, and why if something did not finish."),
+    h("p", { className: "muted small" }, "The card is read in this browser. Nothing is uploaded. The report you can copy leaves out keys, passwords, the VIN, SIM numbers and MAC addresses."),
+    h("button", { type: "button", className: "btn", style: { maxWidth: 320 }, onClick: pick, disabled: state.phase === "reading" },
+      state.phase === "reading" ? "Reading the card..." : s ? "Check another card" : "Pick the card"),
+    h("input", { ref: inputRef, type: "file", webkitdirectory: "", directory: "", multiple: true, style: { display: "none" }, onChange: fromInput }),
+    state.error && h("div", { className: "failbox" }, state.error),
+    s && h("div", { style: { marginTop: 18 } },
+      s.notes.map((n, i) => h("div", { key: i, className: "note-a" }, n)),
+      s.stamp && h("div", { className: "box", style: { marginTop: 10 } },
+        h("div", { className: "opt-h" }, "This card"),
+        h("div", { className: "small" }, "Built " + s.stamp.built + " by " + s.stamp.builder),
+        h("div", { className: "small muted" }, "Modules: " + (s.stamp.modules.join(", ") || "none")),
+        s.stampAge === "older" && h("div", { className: "warn" }, "Built from an older toolkit than this page (" + (manifest && manifest.generated) + "). Rebuild it to get the latest fixes.")),
+      s.runs.map((r) => h("div", { key: r.file, className: "box", style: { marginTop: 10 } },
+        h("div", { className: "opt-h" }, r.kind === "uninstall" ? "Uninstall run" : "Run",
+          h("span", { className: "muted small", style: { fontWeight: 400 } }, "  " + r.file + (r.train ? " · " + r.train : ""))),
+        h("div", { className: "small", style: { marginBottom: 6 } },
+          r.end === "complete" ? h("span", { className: "green" }, "Finished")
+            : r.end === "failed" ? h("span", { style: { color: "var(--red)" } }, "Finished with a failure")
+            : h("span", { className: "amber" }, "Did not finish: the card was removed early, or the unit stopped it")),
+        r.modules.map((m) => h("div", { key: m.name, className: "row" },
+          h("div", { className: "row-t" }, m.name,
+            m.result && h("div", { className: "muted small" }, m.result),
+            m.problems.length > 0 && h("pre", { className: "failbox", style: { margin: "6px 0 0" } }, m.problems.join("\n")),
+            m.outcome === "unfinished" && m.tail.length > 0 && h("details", { className: "cli" },
+              h("summary", null, "Last lines before it stopped"),
+              h("pre", null, m.tail.join("\n")))),
+          badge(m.outcome))))),
+      s.sysinfo.map((r) => h("div", { key: r.file, className: "box", style: { marginTop: 10 } },
+        h("div", { className: "opt-h" }, "System info report",
+          h("span", { className: "muted small", style: { fontWeight: 400 } }, "  " + r.file)),
+        h("div", { className: "small" }, r.complete
+          ? h("span", { className: "green" }, "Complete")
+          : h("span", { className: "amber" }, r.last ? "Stopped in section " + r.last.n + " of 21 (" + r.last.title + ")" : "Stopped before its first section")))),
+      s.health.map((r) => h("div", { key: r.file, className: "box", style: { marginTop: 10 } },
+        h("div", { className: "opt-h" }, "Quick health",
+          h("span", { className: "muted small", style: { fontWeight: 400 } }, "  " + r.file)),
+        !r.complete && h("div", { className: "small amber" }, "The report did not finish"),
+        r.fields.filter(([k]) => k !== "unit clock").map(([k, v]) => h("div", { key: k, className: "row", style: { padding: "5px 0" } },
+          h("div", { className: "row-t small muted" }, k),
+          h("div", { className: "small " + (/^(ok|enabled|OK)/.test(v) ? "green"
+            : /no answer|FAIL|PARTIAL|^none|not installed|no default/.test(v) || Number((/(\d+)% used/.exec(v) || [])[1]) >= 90 ? "amber" : "") }, v))),
+        r.interfaces.length > 0 && h("details", { className: "cli" },
+          h("summary", null, "Network interfaces"),
+          h("pre", null, r.interfaces.join("\n"))))),
+      s.sensitive.length > 0 && h("div", { className: "note-a" },
+        h("div", { style: { fontWeight: 600 } }, "Private files still on this card"),
+        h("ul", { style: { margin: "4px 0 0 16px" } }, s.sensitive.map((x) => h("li", { key: x.path }, h("span", { className: "mono" }, x.path), ": " + x.what))),
+        dirRef.current
+          ? h("button", { type: "button", className: "btn2", onClick: removeSensitive }, "Delete these from the card")
+          : h("div", { className: "small", style: { marginTop: 6 } }, "Delete them by hand, or use Chrome or Edge to delete them from here.")),
+      dirRef.current && h("button", { type: "button", className: "btn2", onClick: clearCard }, "Clear the old card, keep the logs (var/)"),
+      (s.runs.length > 0 || s.sysinfo.length > 0 || s.health.length > 0) && h("button", { type: "button", className: "btn2", onClick: copyShare }, "Copy a report to share for help"),
+      state.done && h("div", { className: "note-g" }, state.done),
+      state.done && /Copy it from/.test(state.done) && h("pre", { className: "failbox" }, checkCardShareText(s))
     )
   );
 }
@@ -1742,7 +2107,7 @@ function App() {
         h("span", { className: "name" }, "MMI3G-TOOLKIT"),
         h("span", { className: "grow" }),
         h("nav", { className: "tabs", "aria-label": "Sections" },
-          [{ id: "modules", label: "Modules" }, { id: "splash", label: "Splash screen" }].map((t) =>
+          [{ id: "modules", label: "Modules" }, { id: "splash", label: "Splash screen" }, { id: "check", label: "Check card" }].map((t) =>
             h("button", { key: t.id, type: "button", className: tab === t.id ? "on" : "", "aria-current": tab === t.id ? "page" : undefined, onClick: () => setTab(t.id) }, t.label))),
         h("a", { className: "gh", href: repoUrl, target: "_blank", rel: "noopener" }, "GitHub \u2197")
       ),
@@ -1759,6 +2124,7 @@ function App() {
       h("div", { className: "grow small" }, selected.size + " on your card \u00b7 " + sizeText),
       h("button", { type: "button", className: "btn", onClick: () => panelRef.current && panelRef.current.scrollIntoView({ behavior: "smooth" }) }, "Review and build")),
     tab === "splash" && splash,
+    tab === "check" && h(CheckCard, { manifest }),
     h("canvas", { ref: canvasRef, style: { display: "none" } })
   );
 }

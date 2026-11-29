@@ -1,0 +1,16 @@
+{
+    "name": "quick-health",
+    "version": "1.0.0",
+    "description": "A 20-second look at the unit: firmware, GEM, free space, the network (route, internet, name lookups) and the Wi-Fi client. Read only; writes only its report to the card.",
+    "author": "dspl1236",
+    "status": "alpha",
+    "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
+    "standalone": true,
+    "run_script": "quick_health.sh",
+    "script_dir": "/scripts/QuickHealth",
+    "installs_to_flash": false,
+    "scripts": [
+        "quick_health.sh - short read-only health report to var/health/ on the card"
+    ],
+    "notes": "Uses only the tools the unit has (sed, grep, df, netstat, ifconfig, ping, date, uname); every command that can hang runs under a time limit. The Check card tab of the web builder reads the report. For the full picture, use System info."
+}
