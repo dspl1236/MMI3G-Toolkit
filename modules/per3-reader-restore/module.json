@@ -1,0 +1,22 @@
+{
+    "name": "per3-reader-restore",
+    "version": "0.2.0-alpha",
+    "description": "Undoes per3-reader: puts Harman's DSITracer.jar back into /mnt/efs-system/lsd/ (from DSITracer.jar.bak, or from the card copy per3-reader's installer made) and checks it with cksum. An autorun card: it works without the HMI. Build it before installing per3-reader.",
+    "author": "dspl1236",
+    "status": "alpha",
+    "compatible": ["MMI3G+"],
+    "standalone": true,
+    "run_script": "per3_restore.sh",
+    "installs_to_flash": false,
+    "exit_code_reports_failure": true,
+    "requires_reboot": true,
+    "scripts": [
+        "per3_restore.sh - Restore DSITracer.jar from .bak, else from a card's var/backup/DSITracer.jar (this card or either SD slot), else empty the slot; verify with cksum; log to var/per3-restore-<time>.log"
+    ],
+    "usage": [
+        "Build this card BEFORE installing per3-reader, and keep it with the car.",
+        "If the .bak on flash could be gone, copy var/backup/DSITracer.jar from the per3-reader install card onto this card (same path), or put the install card in the other SD slot.",
+        "Insert it after the unit has booted (a card present at boot is not run); reboot the MMI when the screen says DONE."
+    ],
+    "notes": "SD-only: it installs nothing to flash; its only flash write is putting DSITracer.jar back. Alpha, like per3-reader: not yet run on a car."
+}

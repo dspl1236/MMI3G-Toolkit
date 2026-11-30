@@ -1,41 +1,46 @@
 {
     "name": "per3-reader",
-    "version": "0.1.0-alpha",
-    "description": "Read per3 / DSI persistence values from shell scripts. Ships an OSGi bundle that installs into the DSITracer.jar slot on /mnt/efs-system/lsd/ — on MMI boot, the bundle registers as a DSIPersistenceListener and serves synchronous reads through a file-based trigger mechanism. Answers the long-standing 'how do I read per3 addresses without writing a Java GEM screen' question.",
+    "version": "0.2.0-alpha",
+    "description": "Read per3 / DSI persistence values from shell scripts. Installs a small Java hook into the DSITracer.jar slot on /mnt/efs-system/lsd/, replacing Harman's tracer (598,809 bytes on K0942_3; the installer keeps it as DSITracer.jar.bak and on the card, and the per3-reader-restore card puts it back). After a reboot the hook registers a DSI persistence listener and answers reads through request files on the SD card. Alpha: checked offline and in the emulator only, not yet on a car.",
     "author": "dspl1236",
     "status": "alpha",
-    "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
+    "compatible": ["MMI3G+"],
     "standalone": true,
     "run_script": "per3_install.sh",
     "script_dir": "/scripts/Per3Reader",
     "artifact": "per3-reader.jar",
+    "exit_code_reports_failure": true,
     "requires_reboot": true,
     "scripts": [
-        "per3_install.sh - Install per3-reader.jar into /mnt/efs-system/lsd/ (requires MMI reboot)",
-        "per3_restore.sh - Remove the bundle, restore original DSITracer.jar if one was backed up",
-        "per3_read.sh - Shell client that issues reads through the bundle's file-trigger interface"
+        "per3_install.sh - Back up DSITracer.jar (rename to .bak on flash + copy to the card's var/backup, both cksum-checked), install per3-reader.jar in its place, check it, make <card>/per3req (requires MMI reboot)",
+        "per3_read.sh - Shell client: writes a request into per3req and waits up to 8 s for the reply"
     ],
     "usage": [
-        "After install + reboot:",
+        "Build a per3-reader-restore card first (the undo: per3_restore.sh on its own card) and keep it with the car.",
+        "After install + reboot, with the install card in an SD slot:",
+        "  cat /mnt/sdcard10t12/per3req/per3-reader.log   # 'hook loaded', 'listener registered'",
         "  ksh ./scripts/per3_read.sh int 0x00100015     # car-device value",
+        "  ksh ./scripts/per3_read.sh int 0x00000023     # battery voltage x 100 mV",
         "  ksh ./scripts/per3_read.sh string 0x00120004  # train name",
-        "  ksh ./scripts/per3_read.sh int 0x00000023     # battery voltage x 100 mV"
+        "The namespace defaults to 3, as in the GEM's 'int per 3 0x...' (a third argument picks another).",
+        "Replies: 'ok <value>', or 'err <reason>' (timeout, or dsi-error <code>: 2 = no data at that address)."
     ],
     "how_it_works": [
-        "1. per3_install.sh drops per3-reader.jar into /mnt/efs-system/lsd/DSITracer.jar",
-        "2. On next MMI boot, lsd.sh detects it and prepends to -Xbootclasspath, MODULAR=yes",
-        "3. The OSGi framework finds Bundle-Activator: de.dspl.per3reader.Activator",
-        "4. Activator opens a ServiceTracker on org.dsi.ifc.persistence.DSIPersistence",
-        "5. When DSIPersistence appears (DEVICE_NAME != *[FakePer]*), we wrap it in Per3Reader",
-        "6. Per3Reader is registered as an OSGi DSIPersistenceListener service so the DSI implementation routes callbacks to us",
-        "7. A TriggerLoop thread watches /fs/sda1/per3req/ for {ns}.{addr}.{type}.req files",
-        "8. Each request triggers an async DSI read, the callback wakes a per-address monitor, the result is written atomically to {ns}.{addr}.{type}.resp"
+        "1. per3_install.sh renames Harman's DSITracer.jar to DSITracer.jar.bak, copies it to the card, and installs per3-reader.jar as /mnt/efs-system/lsd/DSITracer.jar",
+        "2. lsd.sh puts /lsd/DSITracer.jar first on J9's -Xbootclasspath (it only tests that the file exists)",
+        "3. The LSD framework's de.dreisoft.lsd.ServiceDelegator loads de.audi.tghu.dsitrace.TraceConfigurator by name (its default de.audi.tghu.serviceDelegateConfigurator): ours, from this jar. The framework catches any error while loading it",
+        "4. The hook sees every service registration; when JDSI registers org.dsi.ifc.persistence.DSIPersistence (not the GEM's [FakePer] one) it starts a thread and otherwise returns at once",
+        "5. That thread registers Per3Reader as org.dsi.ifc.base.DSIListener (DEVICE_NAME=org.dsi.ifc.persistence.DSIPersistenceListener, DEVICE_INSTANCE=0), as the GEM does, so JDSI delivers persistence replies to it",
+        "6. A trigger loop polls /mnt/sdcard10t12/per3req, /mnt/sdcard20t12/per3req, then /tmp/per3req every 0.5 s for {ns}.{addr}.{type}.req files",
+        "7. Each request becomes an async DSI read; the reply (or a 5 s timeout) is written to {ns}.{addr}.{type}.resp, and logged to per3-reader.log in the same directory"
     ],
     "risks": [
-        "ALPHA: not yet verified on real hardware. Offline tests (9/9 passing) exercise the logic against an in-memory DSIPersistence mock, but the real dsi.jar interface may have additional methods we didn't stub, which would cause AbstractMethodError at class-load time. Run tools/extract_jars_from_efs.py against the firmware to cross-check before deploying.",
-        "Takes the DSITracer.jar slot — if you're actively debugging with DSITracer installed, this will replace it. per3_install.sh preserves the original as .bak so restoring is straightforward.",
-        "Requires MMI reboot to take effect (drops onto the bootclasspath at JVM start)."
+        "ALPHA: built as class version 46.0 against the K0942_3 (MU9411) firmware classes, link-checked against them, and run in the emulator on an A6's own flash; NOT yet run on a car. Other trains and variants are unverified: per3_install.sh stops without changing anything unless DSITracer.jar is the K0942_3 tracer (an empty per3-any-firmware file on the card overrides that).",
+        "Replaces Harman's DSITracer.jar, which is inert in production (its embedded config has no appender). While per3-reader is installed, DSI tracing via /HBpersistence/dsiTraceSettings.properties is unavailable.",
+        "The hook runs inside the HMI's Java VM on every service registration. It catches everything and always returns null (registration unchanged), but a fault there would affect HMI start-up: keep the per3-reader-restore card ready; it runs from the SD autorun without the HMI.",
+        "Every listener of the persistence service gets every reply, so the HMI's storage provider also sees the replies to our reads (the GEM's reads already rely on it tolerating this).",
+        "Requires an MMI reboot to take effect (the jar is read at J9 start)."
     ],
-    "credits": "DSIPersistence interface inferred from decompiled FakePersistence and PersistenceAccessor under research/decompiled/. Extension-point pattern (DSITracer.jar slot) documented by Harman-Becker in /mnt/efs-system/lsd/lsd.sh. Motivation and validation: DrGER2's 2026-04 review of this toolkit.",
-    "uninstall": {"note": "its bundle stays in the DSITracer.jar slot: run per3_restore.sh first (it puts back DSITracer.jar.bak)"}
+    "credits": "Start mechanism, listener registration and J9 limits from an offline analysis of the A6's K0942_3 firmware (lsd.jxe, JDSI, the GEM). DSIPersistence usage from decompiled FakePersistence and PersistenceAccessor under research/decompiled/. Motivation and validation: DrGER2's 2026-04 review of this toolkit.",
+    "uninstall": {"note": "its jar stays in the DSITracer.jar slot: run the per3-reader-restore card first (it puts back DSITracer.jar.bak)"}
 }
