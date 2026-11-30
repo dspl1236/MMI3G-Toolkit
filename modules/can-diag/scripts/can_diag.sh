@@ -1,16 +1,30 @@
 #!/bin/ksh
-# MMI3G-Toolkit CAN Diagnostics — Read-Only Vehicle Probe
+# MMI3G-Toolkit CAN Diagnostics — an experiment that did not work out
 # Part of MMI3G-Toolkit: github.com/dspl1236/MMI3G-Toolkit
 #
-# This module is READ-ONLY. It does not write to any vehicle
-# module or modify any vehicle configuration. Safe to run
-# while the car is on.
-#
-# Requires: USB ethernet + telnet active (run lte-setup first)
+# The idea was to reach other control units through the navigation
+# process (NDR) and the IOC. Firmware analysis since found that neither
+# has a diagnostic tester, and on the MMI 3G+ the IOC does not use CAN
+# at all (everything reaches the car over MOST). The helper scripts also
+# call awk, cut and head, which the unit does not have. So this stops
+# straight away unless the card carries a file named
+# can-diag-run-anyway, for someone deliberately repeating the experiment.
 
 USBROOT="${1:-/mnt/sdcard10t12}"
 LOG="${USBROOT}/can_diag.log"
 BINDIR="/tmp"
+
+if [ ! -f "${USBROOT}/can-diag-run-anyway" ]; then
+    {
+        echo "can-diag: not run. Its premise did not hold: the MMI has no way to"
+        echo "send diagnostic requests to other control units (no tester in the"
+        echo "navigation process or the IOC). See the module's module.json notes."
+        echo "To repeat the experiment anyway, put an empty file named"
+        echo "can-diag-run-anyway on the card."
+    } > "${LOG}" 2>&1
+    cat "${LOG}" 2>/dev/null
+    exit 0
+fi
 
 {
 echo "============================================"
