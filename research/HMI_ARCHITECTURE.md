@@ -199,16 +199,20 @@ runs from here.**
 
 Custom `.esd` screen descriptors placed in `/mnt/efs-system/engdefs/`
 get loaded by the GEM subsystem. `gauges-dashboard`, `long-coding`,
-and friends all use this path. Requires the GEM enable bit set via
-VCDS (adaptation 5F channel 6 = 1).
+and friends all use this path. Requires the GEM enabled: the
+`gem-activator` card, or VCDS (adaptation 5F channel 6 = 1).
 
-### 3. OSGi bundles (Java, runs inside lsd.sh's JVM)
+### 3. Java inside the HMI (the DSITracer hook, runs in lsd.sh's JVM)
 
-The extension-point pattern pioneered by `per3-reader`: replace
-`/mnt/efs-system/lsd/DSITracer.jar` with a custom OSGi bundle. This
-runs in the same JVM as the HMI with full access to DSI services,
-zero JVM-startup cost per call. Current alpha module uses this to
-expose per3 reads to shell.
+The LSD framework starts only the activators listed inside `lsd.jxe`,
+so a dropped-in OSGi bundle never starts. Instead `per3-reader` uses
+the framework's own hook: it replaces `/mnt/efs-system/lsd/DSITracer.jar`
+(first on `-Xbootclasspath`) with a jar holding
+`de.audi.tghu.dsitrace.TraceConfigurator`, which `ServiceDelegator`
+loads by name. This runs in the same JVM as the HMI with full access to
+DSI services, at no JVM start-up cost per call. Built as class version
+46 for J9; checked on K0942_3 only. See `PER3_READER.md` and
+`docs/CUSTOM_APPS.md` (mechanism 4).
 
 ### 4. Native binary injection (NEW — enabled by this extraction)
 

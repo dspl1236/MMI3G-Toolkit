@@ -70,11 +70,13 @@ Limits:
 The 3G+ has no `/usr/bin/ld` to link on the unit itself, which is why this
 README used to suggest it and no longer does.
 
-## Approach 3: Java OSGi Bundles
+## Approach 3: Java inside the HMI
 
-For apps that live inside the HMI, Java OSGi bundles are the practical path.
-The per3-reader module demonstrates the framework. See
-`modules/per3-reader/` for a working example with DSI integration.
+For apps that live inside the HMI, Java in the HMI's own JVM is the practical
+path. A dropped-in OSGi bundle never starts (the framework only starts the
+activators listed in `lsd.jxe`); the route that works is the DSITracer hook.
+See `modules/per3-reader/` for a working example with DSI integration, and
+mechanism 4 in `docs/CUSTOM_APPS.md`.
 
 ## Architecture Notes
 

@@ -8,8 +8,11 @@ feature configuration entirely from the SD card. No VCDS needed.
 
 ## Architecture
 
-Same pattern as per3-reader: a Java OSGi bundle that hooks into
-the DSI framework, with a file-based trigger for shell scripts.
+Same start route as per3-reader: a `TraceConfigurator` hook in the
+DSITracer.jar slot (a plain OSGi bundle never starts on this unit),
+with a file-based trigger for shell scripts. This is still a design:
+the paths below predate per3-reader's rewrite and will follow its
+`per3req` folders on the SD card.
 
 ```
 Shell script → write request file → per3-writer bundle → DSI → IOC

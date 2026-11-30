@@ -19,7 +19,7 @@ to understand what you're hooking into.
 | 1. SD script | shell | Per-insertion | Easy | `system-info`, `wifi-sta` |
 | 2. Flash-persistent script | shell | Across reboots | Easy | `nav-unblocker` |
 | 3. GEM screen | Java + XML | Across reboots | Medium | `gauges-dashboard`, `long-coding` |
-| 4. OSGi bundle | Java | Across reboots | Hard | `per3-reader` |
+| 4. Java hook in the HMI | Java | Across reboots | Hard | `per3-reader` |
 | 5. Native binary | C | Per-run (RAM) | Medium | `examples/sh4-native` (`hello_libc`) |
 
 ## Mechanism 1: SD-card scripts
@@ -98,42 +98,60 @@ itself — live gauges, coding editors, status displays.
 - The Java code that backs GEM screens runs in the HMI's JVM. You don't
   write it; you declare bindings.
 - The set of available data sources is fixed unless you also install an
-  OSGi bundle (mechanism 4) that exposes new DSIPersistence keys.
+  Java hook (mechanism 4) that exposes new DSIPersistence keys.
 
-## Mechanism 4: OSGi bundles
+## Mechanism 4: Java inside the HMI (the DSITracer hook)
 
-The MMI runs an OSGi container (IBM J9) via `/lsd/lsd.sh`. The container
-loads bundles from `/mnt/efs-system/lsd/` at startup. Our `per3-reader`
-module is the reference implementation: it replaces the existing
-`DSITracer.jar` extension-point slot with a custom bundle that bridges
-DSI reads to shell scripts.
+The HMI runs in one IBM J9 JVM started by `/lsd/lsd.sh`. It is an OSGi
+container, but it does not behave like a general one: the LSD framework
+starts only the activators listed inside `lsd.jxe`
+(`resources/bundles.properties`) and never reads a jar's `MANIFEST.MF`.
+Dropping a bundle with a `Bundle-Activator` into `/mnt/efs-system/lsd/`
+does nothing.
 
-**When to use:** any Java logic that needs to stay resident in the JVM,
-access DSIPersistence or other DSI services, or communicate with shell
-scripts over IPC.
+What does work is a hook the framework already has. `lsd.sh` puts
+`/lsd/DSITracer.jar` first on `-Xbootclasspath`, and the framework's
+`ServiceDelegator` loads a class named
+`de.audi.tghu.dsitrace.TraceConfigurator` from it by name. If that class
+implements `de.dreisoft.lsd.IServiceDelegateConfigurator`, the framework
+calls `initConfigurator()` once and `getServiceRegistration()` for every
+service the HMI registers. Our `per3-reader` module is the reference: its
+hook waits for `DSIPersistence`, registers a listener, and answers reads
+that shell scripts request through files on the SD card.
+
+**When to use:** Java logic that has to live in the HMI's JVM: reading
+DSIPersistence or other DSI services, or bridging them to shell scripts.
 
 **How:**
 
-1. Compile your bundle as a J2ME-compatible JAR (Java 1.7 bytecode,
-   class file version 51 — see `modules/per3-reader/build.sh`).
-2. Use stub interfaces under `src/stubs/` that match the
-   on-device `dsi.jar` exactly (use `tools/verify_stubs_vs_dsi.py`
-   after extracting JARs from a real firmware).
-3. Your bundle's Activator runs `start()` on container boot. Register
-   services with `BundleContext.registerService(...)`.
-4. Install the JAR by replacing `DSITracer.jar` in
-   `/mnt/efs-system/lsd/` (backup the original first — per3-reader's
-   install script does this).
+1. Build for the unit's J9: class file version 46. That needs JDK 8 with
+   `javac -source 1.3 -target 1.2 -bootclasspath <firmware lsd.jar>`
+   (newer JDKs cannot target below Java 6/7). No generics, no
+   `StringBuilder`, no `java.util.concurrent`. See
+   `modules/per3-reader/build.sh`; the firmware class library comes from
+   your own unit and never goes into the repo.
+2. Write stubs under `src/stubs/` that match the firmware's interfaces
+   exactly, and keep them out of the built jar.
+3. Implement `TraceConfigurator` as the entry point. Wrap all of
+   `getServiceRegistration()` in a catch of `Throwable`: the framework
+   does not guard that call, so anything thrown there can stop the HMI
+   starting.
+4. Install by replacing `/mnt/efs-system/lsd/DSITracer.jar`. That slot
+   holds Harman's real tracer (598,809 bytes on K0942_3), so back it up
+   on flash and on the card, check it by cksum, and build the restore
+   card before the first run. `per3-reader`'s installer and the
+   `per3-reader-restore` card do all of this.
 
 **Gotchas:**
 
-- J9 on QNX 6.3.2 is a J2ME-class runtime: no generics, no concurrent
-  collections, limited reflection. Test offline with `MockDSIPersistence`
-  before deploying.
-- Harman's DSITracer.jar might register listeners via direct
-  `addListener()` calls rather than OSGi service registry. If your
-  events don't fire, check both paths.
-- Breaking lsd.jar = no HMI. Always have an uninstall SD card ready.
+- The hook interface was checked against firmware K0942_3 only. On
+  another train it may differ, and a mismatch is not caught; the
+  `per3-reader` installer refuses any `DSITracer.jar` it does not
+  recognise for that reason.
+- Only one thing can sit in the DSITracer slot at a time.
+- A broken hook can mean no HMI. Always have the restore card ready.
+- See [research/PER3_READER.md](../research/PER3_READER.md) for the start
+  mechanism in detail and how it was checked in the emulator.
 
 ## Mechanism 5: Native code (the new frontier)
 
@@ -219,7 +237,7 @@ If you're designing a new native module, reasonable starting points:
 - **DSI native client** — the proper answer to `per3-reader` Path A.
   Reverse-engineer the DSI IPC protocol from `libdsiservice.so` (visible
   in the extract), implement a 10 KB binary that speaks it, expose a
-  `per3_read` CLI. Faster than the Java bundle for batch dumps. See
+  `per3_read` CLI. Faster than the Java hook for batch dumps. See
   [research/DSI_ARCHITECTURE.md](../research/DSI_ARCHITECTURE.md) for
   the complete class map and the open questions that need answering
   first.
@@ -251,7 +269,7 @@ overlay could:
 - Unmount itself cleanly when the SD card is removed
 
 This is mechanism 5 territory (native code) rather than stock
-mechanism 4 (OSGi), but worth building only once the DSI native
+mechanism 4 (the Java hook), but worth building only once the DSI native
 client works so the replacement binary has something to talk to.
 
 Critical caveat: QNX resmgr ordering depends on mount order, and
@@ -292,10 +310,10 @@ When your custom app is ready, wrap it as a module:
   DSI IPC class map (Proxy/Stub/Event pattern, RSU adapters, native
   persistence API)
 - [research/PER3_READER.md](../research/PER3_READER.md) — case study of
-  an OSGi bundle
+  the Java hook (mechanism 4)
 - [research/IFS_FORMAT.md](../research/IFS_FORMAT.md) — how to extract
   the binaries you'll link against
 - [research/PER3_ADDRESS_MAP.md](../research/PER3_ADDRESS_MAP.md) — the
   per3 namespace you'll probably want to read from
 - [modules/per3-reader/](../modules/per3-reader/) — reference module
-  that exercises OSGi + shell-script bridging
+  for the Java hook and shell-script bridging

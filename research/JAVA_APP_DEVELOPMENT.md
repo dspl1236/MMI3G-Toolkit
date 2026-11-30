@@ -223,17 +223,22 @@ For games that need input:
 | Snake | Text-based snake game | Ready (Java 5) |
 | Quattro Quest | Text adventure | Ready (Java 5) |
 
-## OSGi Bundle Development
+## Java Inside the HMI (the DSITracer hook)
 
-For deeper MMI integration, deploy as an OSGi bundle via the
-DSITracer.jar extension slot:
+For deeper MMI integration, run code in the HMI's own JVM through the
+DSITracer.jar slot. A `BundleActivator` is never started: the LSD
+framework starts only the activators listed inside `lsd.jxe` and ignores
+a jar's MANIFEST.MF. Instead:
 
-1. Create a `BundleActivator` that registers services
-2. Package as a JAR with `Bundle-Activator` in MANIFEST.MF
-3. Install to `/mnt/efs-system/lsd/DSITracer.jar`
-4. Reboot — J9 loads the bundle via bootclasspath
+1. Implement `de.audi.tghu.dsitrace.TraceConfigurator`
+   (`de.dreisoft.lsd.IServiceDelegateConfigurator`); the framework's
+   `ServiceDelegator` loads it by name
+2. Build as class version 46 (JDK 8, `-source 1.3 -target 1.2`)
+3. Install to `/mnt/efs-system/lsd/DSITracer.jar`, keeping Harman's
+   original, and reboot
 
-See `modules/per3-reader/` for a complete OSGi bundle example.
+See `modules/per3-reader/` for a complete example, and mechanism 4 in
+`docs/CUSTOM_APPS.md` for the details and gotchas.
 
 ### DSI Persistence API
 
