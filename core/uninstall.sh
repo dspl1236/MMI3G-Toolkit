@@ -107,9 +107,9 @@ for d in \
     SystemInfo \
     USBNet \
     VariantDump \
-    dtc-checker \
     game-loader \
     long-coding \
+    mmi-dtc-checker \
     per3-writer
 do
     if [ -d "${SCRIPTS}/${d}" ]; then

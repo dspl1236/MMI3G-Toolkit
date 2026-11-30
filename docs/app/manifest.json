@@ -1,5 +1,5 @@
 {
-    "generated": "2026-11-28",
+    "generated": "2026-11-30",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -217,40 +217,6 @@
                 {
                     "path": "src/de/audi/mmi3g/diag/uds/UDSMessage.java",
                     "size": 4859
-                }
-            ]
-        },
-        "dtc-checker": {
-            "status": "tested",
-            "description": "Onboard diagnostic trouble code reader: view and clear DTCs from the GEM in one 20-row screen, read through the V850 IOC (DSI namespace 2).",
-            "standalone": false,
-            "run_script": null,
-            "artifact": null,
-            "payload_dirs": [],
-            "release_zip": null,
-            "release_assets": null,
-            "web_build": true,
-            "prebuilt_zip": null,
-            "script_dir": "/scripts/dtc-checker",
-            "installs_to_flash": true,
-            "exit_code_reports_failure": false,
-            "compatible": [
-                "MMI3G",
-                "MMI3G+",
-                "RNS-850"
-            ],
-            "files": [
-                {
-                    "path": "README.md",
-                    "size": 2273
-                },
-                {
-                    "path": "engdefs/ToolkitDTC.esd",
-                    "size": 1913
-                },
-                {
-                    "path": "module.json",
-                    "size": 672
                 }
             ]
         },
@@ -864,6 +830,40 @@
                 {
                     "path": "scripts/lte_status.sh",
                     "size": 4443
+                }
+            ]
+        },
+        "mmi-dtc-checker": {
+            "status": "tested",
+            "description": "The MMI's own fault memory in one GEM screen: view its faults (20 rows) and clear them. It does not read other control units; use a scan tool for those.",
+            "standalone": false,
+            "run_script": null,
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/mmi-dtc-checker",
+            "installs_to_flash": true,
+            "exit_code_reports_failure": false,
+            "compatible": [
+                "MMI3G",
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "README.md",
+                    "size": 2612
+                },
+                {
+                    "path": "engdefs/ToolkitDTC.esd",
+                    "size": 1913
+                },
+                {
+                    "path": "module.json",
+                    "size": 689
                 }
             ]
         },
