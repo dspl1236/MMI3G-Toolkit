@@ -1,8 +1,15 @@
-<img src="docs/app/brand/logo.svg" width="112" align="right" alt="MMI3G-Toolkit logo">
+<p align="center">
+  <img src="docs/app/brand/logo.svg" alt="MMI3G-Toolkit" width="420">
+</p>
 
-# MMI3G-Toolkit
+<p align="center"><b>Modular SD card toolkit for Audi/VW MMI 3G, MMI 3G+ and RNS-850 infotainment systems.</b></p>
 
-**Modular SD card toolkit for Audi/VW MMI 3G, MMI 3G+ and RNS-850 infotainment systems.**
+<p align="center">
+  <a href="https://pages.hausofdub.com/dspl1236/MMI3G-Toolkit/"><img alt="web app" src="https://img.shields.io/badge/web%20app-open-c41e3a"></a>
+  <img alt="modules" src="https://img.shields.io/badge/modules-24-e0475f">
+  <img alt="units" src="https://img.shields.io/badge/units-MMI%203G%20%7C%203G%2B%20%7C%20RNS--850-9b1530">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-7c8aa0">
+</p>
 
 Pick the tools you want, build an SD card, insert it, done.
 

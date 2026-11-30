@@ -1,10 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="MMI3G-Toolkit logo">
-  <rect width="180" height="180" rx="28" fill="#131318"/>
-  <rect x="17" y="18" width="24" height="8" rx="3" fill="#ffffff"/>
-  <rect x="139" y="18" width="24" height="8" rx="3" fill="#ffffff"/>
-  <rect x="17" y="154" width="24" height="8" rx="3" fill="#ffffff"/>
-  <rect x="139" y="154" width="24" height="8" rx="3" fill="#ffffff"/>
-  <circle cx="90" cy="90" r="46" fill="none" stroke="#ffffff" stroke-width="6"/>
-  <circle cx="90" cy="90" r="29" fill="none" stroke="#ffffff" stroke-width="3"/>
-  <line x1="90" y1="58" x2="90" y2="72" stroke="#c41e3a" stroke-width="6" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" width="600" height="200" role="img" aria-label="MMI3G-Toolkit">
+  <title>MMI3G-Toolkit</title>
+  <defs><linearGradient id="wm" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#c41e3a"/><stop offset="1" stop-color="#f08a9c"/></linearGradient></defs>
+  <path d="M80.95,14.09 A88,88 0 0 1 119.05,14.09 L112.99,41.42 A60,60 0 0 0 87.01,41.42 Z" fill="#9b1530"/>
+  <path d="M126.46,16.07 A88,88 0 0 1 159.45,35.12 L140.54,55.76 A60,60 0 0 0 118.04,42.78 Z" fill="#ae1934"/>
+  <path d="M164.88,40.55 A88,88 0 0 1 183.93,73.54 L157.22,81.96 A60,60 0 0 0 144.24,59.46 Z" fill="#c41e3a"/>
+  <path d="M185.91,80.95 A88,88 0 0 1 185.91,119.05 L158.58,112.99 A60,60 0 0 0 158.58,87.01 Z" fill="#d2324f"/>
+  <path d="M183.93,126.46 A88,88 0 0 1 164.88,159.45 L144.24,140.54 A60,60 0 0 0 157.22,118.04 Z" fill="#e0475f"/>
+  <path d="M159.45,164.88 A88,88 0 0 1 126.46,183.93 L118.04,157.22 A60,60 0 0 0 140.54,144.24 Z" fill="#e8687d"/>
+  <path d="M119.05,185.91 A88,88 0 0 1 80.95,185.91 L87.01,158.58 A60,60 0 0 0 112.99,158.58 Z" fill="#f08a9c"/>
+  <path d="M73.54,183.93 A88,88 0 0 1 40.55,164.88 L59.46,144.24 A60,60 0 0 0 81.96,157.22 Z" fill="#e8687d"/>
+  <path d="M35.12,159.45 A88,88 0 0 1 16.07,126.46 L42.78,118.04 A60,60 0 0 0 55.76,140.54 Z" fill="#e0475f"/>
+  <path d="M14.09,119.05 A88,88 0 0 1 14.09,80.95 L41.42,87.01 A60,60 0 0 0 41.42,112.99 Z" fill="#d2324f"/>
+  <path d="M16.07,73.54 A88,88 0 0 1 35.12,40.55 L55.76,59.46 A60,60 0 0 0 42.78,81.96 Z" fill="#c41e3a"/>
+  <path d="M40.55,35.12 A88,88 0 0 1 73.54,16.07 L81.96,42.78 A60,60 0 0 0 59.46,55.76 Z" fill="#ae1934"/>
+  <circle cx="100" cy="100" r="54" fill="#0f172a"/>
+  <circle cx="100" cy="100" r="32" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <line x1="100" y1="76" x2="100" y2="94" stroke="#f08a9c" stroke-width="8" stroke-linecap="round"/>
+  <text x="220" y="104" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="url(#wm)">Toolkit</text>
+  <text x="224" y="154" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="400" letter-spacing="6" fill="#7c8aa0">MMI·3G</text>
 </svg>
