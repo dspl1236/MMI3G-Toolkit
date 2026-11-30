@@ -35,6 +35,12 @@ Build a stick with the toolkit web app (or copy `copie_scr.sh` + `usb_net_run.sh
 Read `mmi_usbnet_<timestamp>.txt`; if it shows an `inet`, `telnet <IP>` (port 23 `root`, or
 2323 raw shell). `/etc` is read-only — re-insert after each reboot.
 
+## Wi-Fi bridges
+A device that presents itself as a plain **AX88772** (`0b95:7720`), such as a Wi-Fi-to-USB bridge, is driven like
+any adapter: the unit's own driver already knows that ID. Use **lte** mode so online services go through it
+(**dhcp** for network access only). The bridge has to serve DHCP with a router and a DNS server, on a subnet that
+differs from the network it joins. No Wi-Fi bridge has been tested in a car yet.
+
 ## Status
 **Beta.** Validated on a Porsche PCM 3.1 (PCM-Forge issue #7). MMI3G+/RNS-850 use the same
 QNX 6.3 io-net SH4 driver ABI — and the driver is itself from MMI3G+ MU9498 firmware — so it's
