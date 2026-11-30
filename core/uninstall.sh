@@ -131,7 +131,7 @@ echo "  google-earth-p0824-restore: Use this restore card before removing helper
 echo "  google-earth: libembeddedearth.so and the on-car proxy stay: run ge_restore.sh first (it puts back libembeddedearth.so.orig)"
 echo "  lte-setup: its network files stay: run lte_restore.sh from the card you installed with (its backup is in var/ there)"
 echo "  nav-unblocker: manage_cd.sh stays patched: run nav_restore.sh first (GEM or the nav-unblocker card); the original is kept at /mnt/efs-system/usr/bin/manage_cd.sh-ORIG"
-echo "  per3-reader: its bundle stays in the DSITracer.jar slot: run per3_restore.sh first (it puts back DSITracer.jar.bak)"
+echo "  per3-reader: its jar stays in the DSITracer.jar slot: run the per3-reader-restore card first (it puts back DSITracer.jar.bak)"
 echo "  region-audit: Use the toolkit uninstall SD or remove the installed engdefs/scripts from /mnt/efs-system. This module writes no custom persistence flags and makes no firmware changes."
 echo "  splash-screen: the boot images stay: restore them with splash_restore.sh from the card you installed with (its backup is in var/ there)"
 echo "  usb-net: the LAN-mode flag /HBpersistence/DLinkReplacesPPP from its lte mode stays (DrGER's LTE set-up and wifi-sta use it too)"

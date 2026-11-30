@@ -136,7 +136,7 @@ Status comes from each module's `module.json`: **Tested** = run in cars, **Ready
 | **game-loader** | Ready | Runs Java games on the MMI's J9 JVM |
 | **diag-tool** ⚠️ | Alpha | UDS diagnostic scanner with a simulated transport; live mode needs an external VAG-COM interface |
 | **can-scanner** | Ready | GEM screens that sweep `per 3` address ranges and dump shared memory to the card. `per 3` holds the IOC's own values, not CAN traffic, so do not expect RPM, boost or coolant |
-| **per3-reader** | Alpha | An OSGi bundle meant to serve `per 3` reads to shell scripts. As shipped it does not start on MMI 3G+ (the HMI starts only the bundles on its own list) and it replaces Harman's `DSITracer.jar`; it needs a rewrite before use. See [research/PER3_READER.md](research/PER3_READER.md) |
+| **per3-reader** | Alpha | Serves `per 3` reads to shell scripts: a small Java hook in the `DSITracer.jar` slot (replacing Harman's tracer, which it backs up) that the HMI's framework loads at start-up. Not yet tested on a car; undo with the **per3-reader-restore** card. See [research/PER3_READER.md](research/PER3_READER.md) |
 | **per3-writer** | Design | Persistence writes from scripts (not built) |
 | **can-diag** | Alpha | An experiment to reach other control units through the navigation process. Its premise did not hold (neither that process nor the IOC has a diagnostic tester): **do not run it** |
 | **region-audit** | Planned | Read-only region and VZE/TSR audit (not built) |

@@ -2,19 +2,25 @@
 # ============================================================
 # per3-reader installer
 # ============================================================
-# Installs per3-reader.jar into /mnt/efs-system/lsd/ as DSITracer.jar,
-# which lsd.sh scans for and prepends to the bootclasspath on MMI boot.
+# Installs per3-reader.jar as /mnt/efs-system/lsd/DSITracer.jar.
 #
-# Effect: on next MMI reboot, the OSGi framework finds our
-# Bundle-Activator (de.dspl.per3reader.Activator), which:
-#   1. Opens a ServiceTracker on org.dsi.ifc.persistence.DSIPersistence
-#   2. Waits for the live DSIPersistence service to register
-#   3. Spins up the TriggerLoop watching /fs/sda1/per3req/
+# lsd.sh puts /lsd/DSITracer.jar first on J9's -Xbootclasspath. On the next
+# boot, the LSD framework's ServiceDelegator loads the class
+# de.audi.tghu.dsitrace.TraceConfigurator by name: ours, from this jar. When
+# JDSI registers DSIPersistence, it registers Per3Reader as a DSI listener and
+# starts a loop that answers read requests in <card>/per3req (per3_read.sh).
 #
-# Use per3_read.sh from an SD card or script to issue reads.
+# The slot holds Harman's real tracer (K0942_3: 598,809 bytes, inert in
+# production). It is kept twice before we touch it:
+#   - on flash, renamed to DSITracer.jar.bak (a rename needs no free space;
+#     efs-system has little), and
+#   - on this card, as var/backup/DSITracer.jar.
+# Both copies and the installed jar are checked with cksum; on a mismatch the
+# install stops or rolls back.
 #
-# Backup: any existing DSITracer.jar is preserved as DSITracer.jar.bak.
-# Restore: run per3_restore.sh to reverse this.
+# Undo: the per3-reader-restore card (per3_restore.sh). Build it and keep it
+# ready BEFORE installing: it works without the HMI.
+# Status: alpha, not yet tested on a car (emulator only).
 # ============================================================
 
 # --- platform.sh (shared variant detection + getTime helper) ---
@@ -54,11 +60,15 @@ fi
 SDPATH="${1:-${0%/*}}"
 EFSDIR="/mnt/efs-system"
 LSDDIR="${EFSDIR}/lsd"
-TARGET_NAME="DSITracer.jar"
-TARGET="${LSDDIR}/${TARGET_NAME}"
+TARGET="${LSDDIR}/DSITracer.jar"
 SOURCE_JAR=""
+# Harman's DSITracer.jar of K0942_3 (md5 588adf1b390057106898d7014dc61cff)
+HARMAN_CKSUM="3265465785 598809"
+BACKUP_DIR="${SDPATH}/var/backup"
+SD_BACKUP="${BACKUP_DIR}/DSITracer.jar"
+STAMP="$(mmi_logstamp)"
 
-LOGFILE="${SDPATH}/var/per3-install-$(mmi_logstamp).log"
+LOGFILE="${SDPATH}/var/per3-install-${STAMP}.log"
 mkdir -p "${LOGFILE%/*}" 2>/dev/null
 exec > ${LOGFILE} 2>&1
 
@@ -69,6 +79,12 @@ echo " Variant: ${MMI_VARIANT}"
 echo " Train:   ${MMI_TRAIN:-n/a}"
 echo "============================================"
 echo ""
+
+# sum_of FILE: "<cksum> <bytes>" of FILE, empty if it cannot be read
+sum_of() {
+    set -- $(cksum "$1" 2>/dev/null)
+    [ -n "$2" ] && echo "$1 $2"
+}
 
 # --- Locate source JAR ---
 for candidate in \
@@ -87,25 +103,38 @@ if [ -z "$SOURCE_JAR" ]; then
     echo "[ERROR]   ${SDPATH}/modules/per3-reader/"
     echo "[ERROR]   ${SDPATH}/"
     echo "[ERROR]   ${SDPATH}/scripts/"
-    echo "[ERROR] Build the JAR locally with: cd modules/per3-reader && bash build.sh"
-    echo "[ERROR] Then copy per3-reader.jar onto the SD card before running this installer."
     exit 1
 fi
 
-echo "[INFO]  Source: ${SOURCE_JAR} ($(ls -la $SOURCE_JAR | awk '{print $5}') bytes)"
+SRC_SUM="$(sum_of "$SOURCE_JAR")"
+if [ -z "$SRC_SUM" ]; then
+    echo "[ERROR] cksum of ${SOURCE_JAR} failed"
+    exit 1
+fi
+echo "[INFO]  Source: ${SOURCE_JAR} (cksum ${SRC_SUM})"
+
+# The bundle watches per3req on the cards in the two SD slots.
+case "$SDPATH" in
+    /mnt/sdcard10t12*|/mnt/sdcard20t12*|/fs/sd0*|/fs/sd1*) ;;
+    *) echo "[WARN]  ${SDPATH} is not an SD slot: the bundle looks for per3req only on" \
+            "/mnt/sdcard10t12 and /mnt/sdcard20t12 (and /tmp)" ;;
+esac
 echo ""
 
+mkdir -p "${BACKUP_DIR}" 2>/dev/null
+if [ ! -d "${BACKUP_DIR}" ]; then
+    echo "[ERROR] cannot create ${BACKUP_DIR} on the card (read-only?)"
+    exit 1
+fi
+
 # --- Reclaim interlock ---
-# mmi3g-flashctl runs F3S garbage collection every 5 min on /HBpersistence,
-# which hosts our DSITracer.jar target's content (lsd/ is symlinked from
-# efs-system into the persistence partition). An erase-cycle landing
-# mid-write could corrupt the partition. Set the interlock flag BEFORE
+# mmi3g-flashctl runs F3S garbage collection every 5 min; an erase cycle
+# landing mid-write could corrupt the partition. Set the interlock flag BEFORE
 # remounting rw, and trap so the flag is always removed on exit.
 # See research/F3S_FORMAT.md for the full mechanism.
 touch /tmp/disableReclaim
 trap '_rc=$?; rm -f /tmp/disableReclaim 2>/dev/null; mount -ur '"${EFSDIR}"' 2>/dev/null; exit $_rc' EXIT INT TERM
 echo "[OK]    /tmp/disableReclaim set (blocks mmi3g-flashctl reclaim)"
-echo ""
 
 # --- Remount efs-system rw ---
 mount -uw ${EFSDIR}
@@ -116,24 +145,79 @@ fi
 echo "[OK]    ${EFSDIR} remounted rw"
 echo ""
 
-# --- Backup existing DSITracer.jar if present ---
-if [ -f "${TARGET}" ]; then
-    if [ ! -f "${TARGET}.bak" ]; then
-        cp -p "${TARGET}" "${TARGET}.bak"
-        echo "[OK]    Backed up existing DSITracer.jar as DSITracer.jar.bak"
-    else
-        echo "[INFO]  DSITracer.jar.bak already exists — preserving original backup"
+# --- Backup: card copy first, then rename on flash ---
+# sd_copy FILE SUM: copy FILE to the card (var/backup/DSITracer.jar, or a
+# stamped name if that is taken) and check the copy against SUM.
+sd_copy() {
+    _dst="${SD_BACKUP}"
+    [ -f "${_dst}" ] && _dst="${BACKUP_DIR}/DSITracer.jar.${STAMP}"
+    if ! cp "$1" "${_dst}"; then
+        echo "[ERROR] copy to ${_dst} failed"
+        return 1
     fi
-fi
+    if [ "$(sum_of "${_dst}")" != "$2" ]; then
+        echo "[ERROR] ${_dst} differs from $1"
+        return 1
+    fi
+    echo "[OK]    Card copy: ${_dst} (cksum $2)"
+}
 
-# --- Install the JAR ---
-cp "${SOURCE_JAR}" "${TARGET}"
-chmod 0644 "${TARGET}"
-touch "${TARGET}"
-echo "[OK]    Installed ${TARGET}"
+if [ -f "${TARGET}.bak" ]; then
+    BAK_SUM="$(sum_of "${TARGET}.bak")"
+    if [ "${BAK_SUM}" = "${HARMAN_CKSUM}" ]; then
+        echo "[INFO]  ${TARGET}.bak is Harman's tracer: kept"
+    else
+        echo "[WARN]  ${TARGET}.bak (cksum ${BAK_SUM}) is not Harman's K0942_3 tracer: kept as it is"
+    fi
+    if [ ! -f "${SD_BACKUP}" ]; then
+        sd_copy "${TARGET}.bak" "${BAK_SUM}" || echo "[WARN]  no card copy of ${TARGET}.bak"
+    fi
+elif [ -f "${TARGET}" ]; then
+    ORIG_SUM="$(sum_of "${TARGET}")"
+    if [ -z "${ORIG_SUM}" ]; then
+        echo "[ERROR] cksum of ${TARGET} failed"
+        exit 1
+    fi
+    if [ "${ORIG_SUM}" = "${SRC_SUM}" ]; then
+        echo "[WARN]  ${TARGET} is already this per3-reader.jar and there is no .bak:"
+        echo "[WARN]  the original is not on flash (look for a card copy in var/backup)"
+    else
+        if [ "${ORIG_SUM}" = "${HARMAN_CKSUM}" ]; then
+            echo "[INFO]  ${TARGET} is Harman's K0942_3 tracer (cksum ${ORIG_SUM})"
+        else
+            echo "[WARN]  ${TARGET} (cksum ${ORIG_SUM}) is not Harman's K0942_3 tracer: backing it up anyway"
+        fi
+        sd_copy "${TARGET}" "${ORIG_SUM}" || exit 1
+        if ! mv "${TARGET}" "${TARGET}.bak"; then
+            echo "[ERROR] rename to ${TARGET}.bak failed: nothing installed"
+            exit 1
+        fi
+        if [ "$(sum_of "${TARGET}.bak")" != "${ORIG_SUM}" ]; then
+            echo "[ERROR] ${TARGET}.bak differs from the original after the rename"
+            mv "${TARGET}.bak" "${TARGET}"
+            exit 1
+        fi
+        echo "[OK]    Original saved as ${TARGET}.bak"
+    fi
+else
+    echo "[INFO]  No DSITracer.jar in the slot: nothing to back up"
+fi
 echo ""
 
-# --- Create trigger directory on SD card so scripts can find it ---
+# --- Install the JAR ---
+if ! cp "${SOURCE_JAR}" "${TARGET}" || [ "$(sum_of "${TARGET}")" != "${SRC_SUM}" ]; then
+    echo "[ERROR] installed jar differs from the source: rolling back"
+    rm -f "${TARGET}"
+    if [ -f "${TARGET}.bak" ]; then
+        mv "${TARGET}.bak" "${TARGET}" && echo "[OK]    ${TARGET} restored from .bak"
+    fi
+    exit 1
+fi
+chmod 0644 "${TARGET}"
+echo "[OK]    Installed ${TARGET} (cksum ${SRC_SUM})"
+echo ""
+
+# --- Trigger directory on this card (the bundle and per3_read.sh look here) ---
 mkdir -p "${SDPATH}/per3req" 2>/dev/null
 echo "[OK]    Created ${SDPATH}/per3req/ (trigger directory)"
 echo ""
@@ -146,20 +230,17 @@ rm -f /tmp/disableReclaim
 echo "[OK]    /tmp/disableReclaim cleared (reclaim re-enabled)"
 
 echo "============================================"
-echo " per3-reader installed"
+echo " per3-reader installed (alpha: not yet tested on a car)"
 echo ""
 echo " Next steps:"
-echo "   1. Remove this SD card"
-echo "   2. Reboot the MMI:"
-echo "        Hold MENU + rotary knob + upper-right soft key"
-echo "        Wait for full reboot (~2 minutes)"
-echo "   3. Insert the SD card again with per3_read.sh on it"
-echo "   4. Use the shell to issue reads:"
-echo "        ksh ./per3_read.sh int 0x00100015"
+echo "   1. Reboot the MMI (hold MENU + rotary knob + upper-right soft key)"
+echo "   2. With this card in, after the HMI is up (about 2 minutes):"
+echo "        cat ${SDPATH}/per3req/per3-reader.log"
+echo "      should show 'hook loaded' and 'listener registered'"
+echo "   3. Read a value (the card must be mounted read-write; per3_read.sh"
+echo "      remounts it if it has to):"
+echo "        ksh ${SDPATH}/scripts/per3_read.sh int 0x00000023"
 echo ""
-echo " The bundle's Activator logs to QNX syslog. Check with:"
-echo "        sloginfo | grep per3-reader"
-echo ""
-echo " To uninstall: run per3_restore.sh (or drop a fresh firmware"
-echo " update — re-installing MU9411 efs-system replaces DSITracer.jar)."
+echo " To undo: the per3-reader-restore card (per3_restore.sh) puts back"
+echo " ${TARGET}.bak, or the card copy in var/backup if the .bak is gone."
 echo "============================================"

@@ -907,7 +907,7 @@
         },
         "per3-reader": {
             "status": "alpha",
-            "description": "Read per3 / DSI persistence values from shell scripts. Ships an OSGi bundle that installs into the DSITracer.jar slot on /mnt/efs-system/lsd/ — on MMI boot, the bundle registers as a DSIPersistenceListener and serves synchronous reads through a file-based trigger mechanism. Answers the long-standing 'how do I read per3 addresses without writing a Java GEM screen' question.",
+            "description": "Read per3 / DSI persistence values from shell scripts. Installs a small Java hook into the DSITracer.jar slot on /mnt/efs-system/lsd/, replacing Harman's tracer (598,809 bytes on K0942_3; the installer keeps it as DSITracer.jar.bak and on the card, and the per3-reader-restore card puts it back). After a reboot the hook registers a DSI persistence listener and answers reads through request files on the SD card. Alpha: checked offline and in the emulator only, not yet on a car.",
             "standalone": true,
             "run_script": "per3_install.sh",
             "artifact": "per3-reader.jar",
@@ -918,7 +918,7 @@
             "prebuilt_zip": null,
             "script_dir": "/scripts/Per3Reader",
             "installs_to_flash": true,
-            "exit_code_reports_failure": false,
+            "exit_code_reports_failure": true,
             "compatible": [
                 "MMI3G",
                 "MMI3G+",
@@ -927,59 +927,63 @@
             "files": [
                 {
                     "path": "MANIFEST.MF",
-                    "size": 368
+                    "size": 138
                 },
                 {
                     "path": "build.sh",
-                    "size": 3170
+                    "size": 5440
                 },
                 {
                     "path": "module.json",
-                    "size": 3327
+                    "size": 4771
                 },
                 {
                     "path": "per3-reader.jar",
-                    "size": 9411
+                    "size": 10961
                 },
                 {
                     "path": "scripts/per3_install.sh",
-                    "size": 6086
+                    "size": 9297
                 },
                 {
                     "path": "scripts/per3_read.sh",
-                    "size": 2604
+                    "size": 3612
                 },
                 {
-                    "path": "scripts/per3_restore.sh",
-                    "size": 1519
-                },
-                {
-                    "path": "src/de/dspl/per3reader/Activator.java",
-                    "size": 5919
+                    "path": "src/de/audi/tghu/dsitrace/TraceConfigurator.java",
+                    "size": 4683
                 },
                 {
                     "path": "src/de/dspl/per3reader/Per3Reader.java",
-                    "size": 6871
+                    "size": 7936
                 },
                 {
                     "path": "src/de/dspl/per3reader/TriggerLoop.java",
-                    "size": 6805
+                    "size": 12951
                 },
                 {
                     "path": "src/de/dspl/per3reader/test/MockDSIPersistence.java",
-                    "size": 5843
+                    "size": 4430
+                },
+                {
+                    "path": "src/de/dspl/per3reader/test/MockDelegator.java",
+                    "size": 1305
                 },
                 {
                     "path": "src/de/dspl/per3reader/test/TestMain.java",
-                    "size": 8616
+                    "size": 14678
                 },
                 {
-                    "path": "src/stubs/org/dsi/ifc/admin/JDSIAdmin.java",
-                    "size": 433
+                    "path": "src/stubs/de/dreisoft/lsd/IServiceDelegateConfigurator.java",
+                    "size": 916
+                },
+                {
+                    "path": "src/stubs/de/dreisoft/lsd/IServiceDelegator.java",
+                    "size": 624
                 },
                 {
                     "path": "src/stubs/org/dsi/ifc/base/DSIBase.java",
-                    "size": 291
+                    "size": 940
                 },
                 {
                     "path": "src/stubs/org/dsi/ifc/base/DSIFatalException.java",
@@ -987,47 +991,61 @@
                 },
                 {
                     "path": "src/stubs/org/dsi/ifc/base/DSIListener.java",
-                    "size": 60
+                    "size": 483
                 },
                 {
                     "path": "src/stubs/org/dsi/ifc/base/DSINonFatalException.java",
                     "size": 190
                 },
                 {
+                    "path": "src/stubs/org/dsi/ifc/global/DSIGlobal.java",
+                    "size": 293
+                },
+                {
                     "path": "src/stubs/org/dsi/ifc/persistence/DSIPersistence.java",
-                    "size": 6560
+                    "size": 2200
                 },
                 {
                     "path": "src/stubs/org/dsi/ifc/persistence/DSIPersistenceListener.java",
-                    "size": 3289
-                },
-                {
-                    "path": "src/stubs/org/osgi/framework/BundleActivator.java",
-                    "size": 411
-                },
-                {
-                    "path": "src/stubs/org/osgi/framework/BundleContext.java",
-                    "size": 801
-                },
-                {
-                    "path": "src/stubs/org/osgi/framework/InvalidSyntaxException.java",
-                    "size": 164
+                    "size": 1388
                 },
                 {
                     "path": "src/stubs/org/osgi/framework/ServiceReference.java",
-                    "size": 135
+                    "size": 294
                 },
                 {
                     "path": "src/stubs/org/osgi/framework/ServiceRegistration.java",
-                    "size": 130
+                    "size": 282
+                }
+            ]
+        },
+        "per3-reader-restore": {
+            "status": "alpha",
+            "description": "Undoes per3-reader: puts Harman's DSITracer.jar back into /mnt/efs-system/lsd/ (from DSITracer.jar.bak, or from the card copy per3-reader's installer made) and checks it with cksum. An autorun card: it works without the HMI. Build it before installing per3-reader.",
+            "standalone": true,
+            "run_script": "per3_restore.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/per3-reader-restore",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G",
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 1420
                 },
                 {
-                    "path": "src/stubs/org/osgi/util/tracker/ServiceTracker.java",
-                    "size": 491
-                },
-                {
-                    "path": "src/stubs/org/osgi/util/tracker/ServiceTrackerCustomizer.java",
-                    "size": 316
+                    "path": "scripts/per3_restore.sh",
+                    "size": 4415
                 }
             ]
         },

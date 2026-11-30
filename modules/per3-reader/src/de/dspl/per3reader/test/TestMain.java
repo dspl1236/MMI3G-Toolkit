@@ -4,6 +4,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.BufferedReader;
+import java.util.Dictionary;
+import java.util.Hashtable;
+
+import de.audi.tghu.dsitrace.TraceConfigurator;
 
 import de.dspl.per3reader.Per3Reader;
 import de.dspl.per3reader.TriggerLoop;
@@ -15,8 +19,9 @@ import de.dspl.per3reader.TriggerLoop;
  * populated with known values, proving the bundle logic is correct
  * independent of the real DSI implementation.
  *
- * This cannot verify the on-MMI OSGi wiring (Activator.addingService and the
- * DEVICE_NAME-filtered service lookup), but it DOES verify:
+ * It cannot verify the on-MMI wiring (that ServiceDelegator loads the hook and
+ * that JDSI takes the listener: see research/PER3_READER.md for the emulator
+ * and car checks), but it DOES verify:
  *
  *   - Per3Reader's async->sync monitor pattern works correctly
  *   - readInt/readString/readBuffer/readArray all round-trip
@@ -24,6 +29,10 @@ import de.dspl.per3reader.TriggerLoop;
  *   - Missing addresses return null
  *   - TriggerLoop parses request filenames correctly
  *   - TriggerLoop writes responses atomically (no half-written files)
+ *   - TraceConfigurator.getServiceRegistration always returns null, never
+ *     throws, ignores other services and the GEM's [FakePer] persistence, and
+ *     registers Per3Reader as org.dsi.ifc.base.DSIListener with DEVICE_NAME /
+ *     DEVICE_INSTANCE, then starts the trigger loop and its log
  *
  * Run:  javac + java -cp build de.dspl.per3reader.test.TestMain
  *       (see build.sh which wires this up as a test step)
@@ -45,6 +54,10 @@ public class TestMain {
         testPer3ReaderArray();
         testTriggerLoopRoundTrip();
         testTriggerLoopMalformed();
+        testHookIgnoresOtherServices();
+        testHookSurvivesBadInput();
+        testHookSkipsFakePersistence();
+        testHookRegistersListenerAndStartsLoop();
 
         System.out.println();
         System.out.println("Passed: " + passed);
@@ -121,7 +134,7 @@ public class TestMain {
             // Request 3: missing address
             writeReq(dir, "0.DEADBEEF.int.req");
             String resp3 = waitForResp(dir, "0.DEADBEEF.int.resp", 3000);
-            assertTrue("missing addr returns err", resp3 != null && resp3.startsWith("err"));
+            assertEquals("missing addr returns the DSI error code", "err dsi-error 2", trimOne(resp3));
 
         } finally {
             loop.shutdown();
@@ -144,6 +157,99 @@ public class TestMain {
             assertTrue("malformed filename returns err", resp != null && resp.startsWith("err"));
         } finally {
             loop.shutdown();
+            deleteDir(dir);
+        }
+    }
+
+    // --- The start hook (TraceConfigurator) --------------------------------
+
+    static final String PERSISTENCE = "org.dsi.ifc.persistence.DSIPersistence";
+
+    static void testHookIgnoresOtherServices() {
+        TraceConfigurator h = new TraceConfigurator();
+        MockDelegator d = new MockDelegator();
+        Hashtable p = new Hashtable();
+        p.put("DEVICE_NAME", "org.dsi.ifc.radio.DSIRadio");
+        Object r = h.getServiceRegistration(d, new String[]{"org.dsi.ifc.radio.DSIRadio"}, new Object(), p);
+        assertTrue("hook returns null for other services", r == null);
+        r = h.getServiceRegistration(d, new String[]{PERSISTENCE}, new Object(), p);
+        assertTrue("hook returns null for a non-DSIPersistence object", r == null);
+        assertTrue("hook registered nothing for them", d.calls == 0);
+    }
+
+    static void testHookSurvivesBadInput() {
+        TraceConfigurator h = new TraceConfigurator();
+        MockDelegator d = new MockDelegator();
+        boolean threw = false;
+        Object r = null;
+        try {
+            h.initConfigurator();
+            r = h.getServiceRegistration(null, null, null, null);
+            r = (r == null) ? h.getServiceRegistration(d, new String[]{null, PERSISTENCE}, null, null) : r;
+            // A Dictionary that throws: nothing may reach the registering bundle.
+            Dictionary bad = new Hashtable() {
+                public synchronized Object get(Object key) {
+                    throw new IllegalStateException("boom");
+                }
+            };
+            r = (r == null) ? h.getServiceRegistration(d, new String[]{PERSISTENCE}, new MockDSIPersistence(), bad) : r;
+        } catch (Throwable t) {
+            threw = true;
+        }
+        assertTrue("hook never throws", !threw);
+        assertTrue("hook returns null on bad input", r == null);
+        assertTrue("hook registered nothing on bad input", d.calls == 0);
+    }
+
+    static void testHookSkipsFakePersistence() {
+        TraceConfigurator h = new TraceConfigurator();
+        MockDelegator d = new MockDelegator();
+        Hashtable p = new Hashtable();
+        p.put("DEVICE_NAME", "org.dsi.ifc.persistence.DSIPersistence[FakePer]");
+        Object r = h.getServiceRegistration(d, new String[]{PERSISTENCE}, new MockDSIPersistence(), p);
+        assertTrue("hook returns null for [FakePer]", r == null);
+        try { Thread.sleep(300); } catch (InterruptedException ie) { }
+        assertTrue("hook ignores the GEM's [FakePer] persistence", d.calls == 0);
+    }
+
+    static void testHookRegistersListenerAndStartsLoop() throws Exception {
+        File dir = makeTempDir("per3test-hook");
+        System.setProperty("de.dspl.per3reader.triggerdir", dir.getPath());
+        try {
+            MockDSIPersistence mock = new MockDSIPersistence().putInt(0, 0x23, 1245);
+            TraceConfigurator h = new TraceConfigurator();
+            MockDelegator d = new MockDelegator();
+            Hashtable p = new Hashtable();
+            p.put("DEVICE_NAME", PERSISTENCE);
+            p.put("DEVICE_INSTANCE", new Integer(0));
+            Object r = h.getServiceRegistration(d, new String[]{PERSISTENCE}, mock, p);
+            assertTrue("hook returns null for the real persistence too", r == null);
+            assertTrue("listener registered within 8 s", d.waitForCall(8000));
+            assertEquals("registered under org.dsi.ifc.base.DSIListener",
+                    "org.dsi.ifc.base.DSIListener", d.clazz);
+            assertTrue("registered object is a Per3Reader", d.service instanceof Per3Reader);
+            assertEquals("DEVICE_NAME is the listener interface",
+                    "org.dsi.ifc.persistence.DSIPersistenceListener",
+                    d.props == null ? null : d.props.get("DEVICE_NAME"));
+            assertEquals("DEVICE_INSTANCE is Integer 0", new Integer(0),
+                    d.props == null ? null : d.props.get("DEVICE_INSTANCE"));
+
+            // JDSI would now deliver replies to the registered listener.
+            mock.setListener((Per3Reader) d.service);
+            writeReq(dir, "0.00000023.int.req");
+            String resp = waitForResp(dir, "0.00000023.int.resp", 4000);
+            assertEquals("hook-started loop answers a request", "ok 1245", trimOne(resp));
+
+            Object again = h.getServiceRegistration(d, new String[]{PERSISTENCE}, mock, p);
+            try { Thread.sleep(300); } catch (InterruptedException ie) { }
+            assertTrue("hook starts the reader only once", again == null && d.calls == 1);
+
+            String log = readFile(new File(dir, "per3-reader.log"));
+            assertTrue("log has 'hook loaded'", log != null && log.indexOf("hook loaded") >= 0);
+            assertTrue("log has 'listener registered'", log != null && log.indexOf("listener registered") >= 0);
+            assertTrue("log has the request", log != null && log.indexOf("0.00000023.int -> ok 1245") >= 0);
+        } finally {
+            System.getProperties().remove("de.dspl.per3reader.triggerdir");
             deleteDir(dir);
         }
     }
@@ -227,6 +333,16 @@ public class TestMain {
             Thread.sleep(50);
         }
         return null;
+    }
+
+    static String readFile(File f) throws Exception {
+        if (!f.exists()) return null;
+        BufferedReader br = new BufferedReader(new FileReader(f));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = br.readLine()) != null) sb.append(line).append('\n');
+        br.close();
+        return sb.toString();
     }
 
     static String trimOne(String s) {
