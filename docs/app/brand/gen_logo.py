@@ -1,95 +1,62 @@
 """Generate the logo SVGs for the Harman head-unit projects.
 
-One family with Iris-AirASIX: a round mark (a segmented ring in the project's
-colours around a dark centre holding a white symbol) and a lockup (the mark,
-a gradient word and a small letter-spaced line under it). Theme-neutral: no
-background, so it reads on light and dark pages alike.
+The layout follows Iris-AirASIX: a lockup of the mark, a gradient word and a
+small letter-spaced line under it. The marks are line art in each web page's
+own colours with no background, so they read on light and dark pages alike.
 
     python gen_logo.py <project> <out-dir>     project: toolkit | forge | explorer
     -> <out-dir>/mark.svg, logo.svg
 """
-import math
 import sys
 from pathlib import Path
 
-INK = "#0f172a"          # the dark centre, as Iris's pupil
 SUB = "#7c8aa0"          # the small line under the word, as Iris
 FONT = "'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif"
 
 PROJECTS = {
-    # The ring colours come from each web page's own palette.
+    # The colours come from each web page's own palette.
     "toolkit": {
         "name": "MMI3G-Toolkit", "word": "Toolkit", "sub": "MMI·3G",
-        "ring": ["#9b1530", "#ae1934", "#c41e3a", "#d2324f", "#e0475f", "#e8687d", "#f08a9c",
-                 "#e8687d", "#e0475f", "#d2324f", "#c41e3a", "#ae1934"],
         "word_from": "#c41e3a", "word_to": "#f08a9c",
     },
     "forge": {
         "name": "PCM-Forge", "word": "Forge", "sub": "PCM·3.1",
-        "ring": ["#c8a44e", "#e8c85e", "#f5b83d", "#f59e0b", "#ea7b1c", "#d9a441"],
         "word_from": "#c8a44e", "word_to": "#f59e0b",
     },
     "explorer": {
         "name": "PCM-Explorer", "word": "Explorer", "sub": "PCM·MMI",
-        "ring": ["#2563eb", "#3b82f6", "#4d94ff", "#38bdf8", "#0ea5e9", "#6366f1"],
         "word_from": "#2563eb", "word_to": "#38bdf8",
     },
 }
 
 
-def _pt(cx, cy, r, deg):
-    a = math.radians(deg)
-    return cx + r * math.cos(a), cy + r * math.sin(a)
-
-
-def ring(cx, cy, R, r, colours, gap_deg, start_deg):
-    """Annular sectors, one per colour, with a small gap between them."""
-    out = []
-    n = len(colours)
-    step = 360 / n
-    for i, c in enumerate(colours):
-        a = start_deg + i * step + gap_deg / 2
-        b = start_deg + (i + 1) * step - gap_deg / 2
-        large = 1 if b - a > 180 else 0
-        o1, o2 = _pt(cx, cy, R, a), _pt(cx, cy, R, b)
-        i1, i2 = _pt(cx, cy, r, a), _pt(cx, cy, r, b)
-        out.append(
-            f'<path d="M{o1[0]:.2f},{o1[1]:.2f} A{R},{R} 0 {large} 1 {o2[0]:.2f},{o2[1]:.2f} '
-            f'L{i2[0]:.2f},{i2[1]:.2f} A{r},{r} 0 {large} 0 {i1[0]:.2f},{i1[1]:.2f} Z" fill="{c}"/>')
-    return out
-
-
 def mark(project):
-    """SVG elements of the mark, drawn in a 200 x 200 box."""
-    p = PROJECTS[project]
+    """SVG elements of the mark: line art in the project's colours on no
+    background, drawn in a 180 x 180 box and centred in 200 x 200."""
+    out = ['<g transform="translate(10,10)">']
     if project == "toolkit":
-        # The MMI rotary knob: a ridged rim (twelve segments), a dark knob
-        # face, a white dial and its pointer.
-        out = ring(100, 100, 88, 60, p["ring"], 5, -105)
-        out += [f'<circle cx="100" cy="100" r="54" fill="{INK}"/>',
-                '<circle cx="100" cy="100" r="32" fill="none" stroke="#ffffff" stroke-width="6"/>',
-                '<line x1="100" y1="76" x2="100" y2="94" stroke="#f08a9c" stroke-width="8" stroke-linecap="round"/>']
+        # The MMI rotary knob, with the four soft keys at its corners.
+        out += ['<g fill="#c41e3a">'
+                '<rect x="12" y="14" width="30" height="10" rx="4"/><rect x="138" y="14" width="30" height="10" rx="4"/>'
+                '<rect x="12" y="156" width="30" height="10" rx="4"/><rect x="138" y="156" width="30" height="10" rx="4"/></g>',
+                '<circle cx="90" cy="90" r="52" fill="none" stroke="#c41e3a" stroke-width="10"/>',
+                '<circle cx="90" cy="90" r="34" fill="#e0475f"/>',
+                '<line x1="90" y1="66" x2="90" y2="82" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>']
     elif project == "forge":
-        # Six ring segments like a forge's glow; a white anvil and sparks.
-        out = ring(100, 100, 88, 58, p["ring"], 6, -90)
-        out += [f'<circle cx="100" cy="100" r="54" fill="{INK}"/>',
-                '<g transform="translate(100,112) scale(0.56) translate(-89,-99)">'
-                '<path d="M32 72 L146 72 L146 90 L120 90 Q108 98 111 112 L126 112 L126 126 L54 126 L54 112 L69 112 '
-                'Q72 98 60 90 L50 90 Q37 86 32 72 Z" fill="#ffffff"/>'
-                '<g stroke="#e8c85e" stroke-width="9" stroke-linecap="round">'
-                '<line x1="114" y1="54" x2="128" y2="32"/><line x1="98" y1="50" x2="98" y2="24"/>'
-                '<line x1="82" y1="54" x2="68" y2="32"/></g></g>']
+        # An anvil with sparks.
+        out += ['<path d="M24 78 L156 78 L156 98 L126 98 Q112 107 116 123 L133 123 L133 139 L49 139 L49 123 L66 123 '
+                'Q70 107 56 98 L44 98 Q29 94 24 78 Z" fill="#c8a44e"/>',
+                '<g stroke="#f59e0b" stroke-width="7" stroke-linecap="round">'
+                '<line x1="118" y1="58" x2="134" y2="34"/><line x1="100" y1="54" x2="100" y2="26"/>'
+                '<line x1="82" y1="58" x2="66" y2="34"/></g>']
     else:
-        # A lens over disk platters: the ring is the lens rim, with a handle.
-        cx = cy = 88
-        out = [f'<line x1="{cx + 70 * 0.7071:.2f}" y1="{cy + 70 * 0.7071:.2f}" x2="184" y2="184" '
-               f'stroke="{p["ring"][0]}" stroke-width="20" stroke-linecap="round"/>']
-        out += ring(cx, cy, 78, 52, p["ring"], 6, -90)
-        out += [f'<circle cx="{cx}" cy="{cy}" r="48" fill="{INK}"/>',
-                f'<circle cx="{cx}" cy="{cy}" r="32" fill="none" stroke="#7dd3fc" stroke-width="4"/>',
-                f'<circle cx="{cx}" cy="{cy}" r="19" fill="none" stroke="#7dd3fc" stroke-width="4"/>',
-                f'<circle cx="{cx}" cy="{cy}" r="6" fill="#ffffff"/>']
-    return out
+        # Disk platters under a magnifying lens.
+        out += ['<line x1="112" y1="112" x2="160" y2="160" stroke="#2563eb" stroke-width="16" stroke-linecap="round"/>',
+                '<circle cx="76" cy="76" r="54" fill="none" stroke="#2563eb" stroke-width="10"/>',
+                '<circle cx="76" cy="76" r="34" fill="none" stroke="#38bdf8" stroke-width="5"/>',
+                '<circle cx="76" cy="76" r="18" fill="none" stroke="#38bdf8" stroke-width="5"/>',
+                '<circle cx="76" cy="76" r="6" fill="#38bdf8"/>']
+    return out + ['</g>']
 
 
 def mark_svg(project):
