@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="MMI3G-Toolkit">
-  <title>MMI3G-Toolkit</title>
-  <g transform="translate(10,10)">
-  <g fill="#c41e3a"><rect x="12" y="14" width="30" height="10" rx="4"/><rect x="138" y="14" width="30" height="10" rx="4"/><rect x="12" y="156" width="30" height="10" rx="4"/><rect x="138" y="156" width="30" height="10" rx="4"/></g>
-  <circle cx="90" cy="90" r="52" fill="none" stroke="#c41e3a" stroke-width="10"/>
-  <circle cx="90" cy="90" r="34" fill="#e0475f"/>
-  <line x1="90" y1="66" x2="90" y2="82" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
-  </g>
-</svg>
