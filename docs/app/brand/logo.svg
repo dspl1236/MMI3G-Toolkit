@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="MMI3G-Toolkit logo">
+  <rect width="180" height="180" rx="28" fill="#131318"/>
+  <rect x="17" y="18" width="24" height="8" rx="3" fill="#ffffff"/>
+  <rect x="139" y="18" width="24" height="8" rx="3" fill="#ffffff"/>
+  <rect x="17" y="154" width="24" height="8" rx="3" fill="#ffffff"/>
+  <rect x="139" y="154" width="24" height="8" rx="3" fill="#ffffff"/>
+  <circle cx="90" cy="90" r="46" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <circle cx="90" cy="90" r="29" fill="none" stroke="#ffffff" stroke-width="3"/>
+  <line x1="90" y1="58" x2="90" y2="72" stroke="#c41e3a" stroke-width="6" stroke-linecap="round"/>
+</svg>

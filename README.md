@@ -1,3 +1,5 @@
+<img src="docs/app/brand/logo.svg" width="112" align="right" alt="MMI3G-Toolkit logo">
+
 # MMI3G-Toolkit
 
 **Modular SD card toolkit for Audi/VW MMI 3G, MMI 3G+ and RNS-850 infotainment systems.**
