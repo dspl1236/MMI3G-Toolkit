@@ -1,7 +1,7 @@
 {
     "name": "can-scanner",
     "version": "1.0.0",
-    "description": "CAN bus / namespace address scanner - discovers what vehicle data is available via GEM key-value polling on your specific MMI3G system",
+    "description": "GEM screens that sweep per 3 address ranges, plus shared-memory and syslog dumps to the card. per 3 holds the IOC's own values (coding, device list, battery voltage, fibre temperature), not CAN traffic, so it will not find RPM, boost or coolant.",
     "author": "dspl1236",
     "status": "ready",
     "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
@@ -9,16 +9,16 @@
     "gem_path": "/scanner",
     "prereq": "gem-activator",
     "screens": [
-        "ScannerPer3Low.esd - Per 3 addresses 0x0001-0x000a (CAN low range)",
+        "ScannerPer3Low.esd - Per 3 addresses 0x0001-0x000a",
         "ScannerPer3Mid1.esd - Per 3 addresses 0x0010-0x0024 (includes known voltage)",
-        "ScannerPer3Engine.esd - Per 3 addresses 0x0001xxxx (possible engine ECU data)",
+        "ScannerPer3Engine.esd - Per 3 addresses 0x0001xxxx",
         "ScannerMixed.esd - Per 3 high range + Per 1 system addresses",
         "ScannerStrings.esd - String values that identify data sources"
     ],
     "scripts": [
         "scanner_install.sh - Install scanner screens and scripts",
-        "scan_log.sh - Log GEM visible data + shmem + syslog CAN entries",
+        "scan_log.sh - Log GEM visible data + shmem + syslog",
         "scan_shmem.sh - Deep dump of shared memory for offline analysis"
     ],
-    "notes": "The per 3 namespace carries CAN bus data but addresses are undocumented. This scanner probes address ranges so you can visually identify which ones return live data (RPM, speed, boost, coolant, etc.) on your specific vehicle. Results are logged to SD card for analysis. This is an exploration tool — results will vary by vehicle platform and firmware version."
+    "notes": "An exploration tool for the per 3 namespace. per 3 is the IOC's persistence and on/off values (for example 0x00000023 is battery voltage x100 mV); it is not CAN data, and no BAP or MOST function brings engine values to the MMI. For engine values, use an external OBD/CAN reader."
 }

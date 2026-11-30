@@ -1,7 +1,7 @@
 {
     "name": "can-diag",
     "version": "3.0.0",
-    "description": "CAN bus diagnostics via NDR — v3 with correct devctl codes (class=5, cmd=7/8 from NavigationNdrInfo disassembly). Probes devctl format, scans ~25 ECU module addresses, reads fault codes, module info, and live sensor data. READ-ONLY — no writes to vehicle systems.",
+    "description": "An experiment to reach other control units through the navigation process (NDR). Its premise did not hold: neither that process nor the IOC has a diagnostic tester, and on the MMI 3G+ the IOC does not use CAN. Do not run it; the script stops unless the card carries can-diag-run-anyway.",
     "author": "dspl1236",
     "status": "alpha",
     "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
@@ -11,12 +11,12 @@
     "installs_to_flash": false,
     "bin_files": ["bin/uds_send", "bin/ndr_probe"],
     "scripts": [
-        "can_diag.sh - Full 5-phase diagnostic: probe, scan, identify, DTC, summary",
-        "scan_modules.sh - Quick module scanner — run from telnet interactively",
-        "read_dtc.sh - Read fault codes from a specific module",
-        "read_module_info.sh - Read part numbers, SW/HW versions from a module",
-        "read_live_data.sh - Read live sensor data (RPM, temp, speed, oil)",
-        "grab_binaries.sh - Extract key binaries from car for offline analysis"
+        "can_diag.sh - Stops with an explanation unless the card carries can-diag-run-anyway",
+        "scan_modules.sh - Experiment probe: module scan (calls awk, which the unit lacks)",
+        "read_dtc.sh - Experiment probe: fault codes",
+        "read_module_info.sh - Experiment probe: part numbers (calls awk/cut)",
+        "read_live_data.sh - Experiment probe: live data (calls awk/cut/head)",
+        "grab_binaries.sh - Copies key binaries to the card for offline analysis"
     ],
-    "notes": "devctl codes 0xC0040507 (write) and 0xC0040508 (read) discovered from NavigationNdrInfo disassembly on PCM 3.1. Same codes likely apply to MMI3G+ and RNS-850 (same NDR codebase)."
+    "notes": "Kept for reference. The devctl codes 0xC0040507/0xC0040508 came from NavigationNdrInfo on PCM 3.1. Firmware analysis (2026-11) found no diagnostic tester in ndr or the IOC; on the MMI 3G+ the IOC never uses its CAN block. Engine values need an external OBD/CAN reader."
 }
