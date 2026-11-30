@@ -4,7 +4,7 @@
     "description": "Read per3 / DSI persistence values from shell scripts. Installs a small Java hook into the DSITracer.jar slot on /mnt/efs-system/lsd/, replacing Harman's tracer (598,809 bytes on K0942_3; the installer keeps it as DSITracer.jar.bak and on the card, and the per3-reader-restore card puts it back). After a reboot the hook registers a DSI persistence listener and answers reads through request files on the SD card. Alpha: checked offline and in the emulator only, not yet on a car.",
     "author": "dspl1236",
     "status": "alpha",
-    "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
+    "compatible": ["MMI3G+"],
     "standalone": true,
     "run_script": "per3_install.sh",
     "script_dir": "/scripts/Per3Reader",
@@ -35,7 +35,7 @@
         "7. Each request becomes an async DSI read; the reply (or a 5 s timeout) is written to {ns}.{addr}.{type}.resp, and logged to per3-reader.log in the same directory"
     ],
     "risks": [
-        "ALPHA: built as class version 46.0 against the K0942_3 (MU9411) firmware classes, link-checked against them, and run in the emulator on an A6's own flash; NOT yet run on a car. Other trains and variants are unverified.",
+        "ALPHA: built as class version 46.0 against the K0942_3 (MU9411) firmware classes, link-checked against them, and run in the emulator on an A6's own flash; NOT yet run on a car. Other trains and variants are unverified: per3_install.sh stops without changing anything unless DSITracer.jar is the K0942_3 tracer (an empty per3-any-firmware file on the card overrides that).",
         "Replaces Harman's DSITracer.jar, which is inert in production (its embedded config has no appender). While per3-reader is installed, DSI tracing via /HBpersistence/dsiTraceSettings.properties is unavailable.",
         "The hook runs inside the HMI's Java VM on every service registration. It catches everything and always returns null (registration unchanged), but a fault there would affect HMI start-up: keep the per3-reader-restore card ready; it runs from the SD autorun without the HMI.",
         "Every listener of the persistence service gets every reply, so the HMI's storage provider also sees the replies to our reads (the GEM's reads already rely on it tolerating this).",

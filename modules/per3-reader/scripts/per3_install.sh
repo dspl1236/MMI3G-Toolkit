@@ -184,8 +184,18 @@ elif [ -f "${TARGET}" ]; then
     else
         if [ "${ORIG_SUM}" = "${HARMAN_CKSUM}" ]; then
             echo "[INFO]  ${TARGET} is Harman's K0942_3 tracer (cksum ${ORIG_SUM})"
+        elif [ -f "${SDPATH}/per3-any-firmware" ]; then
+            echo "[WARN]  ${TARGET} (cksum ${ORIG_SUM}) is not Harman's K0942_3 tracer:"
+            echo "[WARN]  installing anyway because the card carries per3-any-firmware"
         else
-            echo "[WARN]  ${TARGET} (cksum ${ORIG_SUM}) is not Harman's K0942_3 tracer: backing it up anyway"
+            # The start-up hook was checked against K0942_3 only. On other
+            # firmware the framework's hook interface may differ, and a
+            # mismatch there is not caught: it could stop the HMI starting.
+            echo "[ERROR] ${TARGET} (cksum ${ORIG_SUM}) is not Harman's K0942_3 tracer:"
+            echo "[ERROR] this firmware is untested with per3-reader, so nothing was installed."
+            echo "[ERROR] To try it anyway (restore card ready), put an empty file named"
+            echo "[ERROR] per3-any-firmware on the card."
+            exit 1
         fi
         sd_copy "${TARGET}" "${ORIG_SUM}" || exit 1
         if ! mv "${TARGET}" "${TARGET}.bak"; then

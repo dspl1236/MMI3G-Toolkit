@@ -920,9 +920,7 @@
             "installs_to_flash": true,
             "exit_code_reports_failure": true,
             "compatible": [
-                "MMI3G",
-                "MMI3G+",
-                "RNS-850"
+                "MMI3G+"
             ],
             "files": [
                 {
@@ -935,7 +933,7 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 4771
+                    "size": 4904
                 },
                 {
                     "path": "per3-reader.jar",
@@ -943,7 +941,7 @@
                 },
                 {
                     "path": "scripts/per3_install.sh",
-                    "size": 9297
+                    "size": 9996
                 },
                 {
                     "path": "scripts/per3_read.sh",
@@ -1034,14 +1032,12 @@
             "installs_to_flash": false,
             "exit_code_reports_failure": true,
             "compatible": [
-                "MMI3G",
-                "MMI3G+",
-                "RNS-850"
+                "MMI3G+"
             ],
             "files": [
                 {
                     "path": "module.json",
-                    "size": 1420
+                    "size": 1400
                 },
                 {
                     "path": "scripts/per3_restore.sh",

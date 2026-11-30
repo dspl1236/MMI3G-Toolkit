@@ -89,6 +89,17 @@ class Per3ReaderScripts(unittest.TestCase):
         self.assertIn(harman, (MODULE / 'scripts/per3_install.sh').read_text(encoding='utf-8'))
         self.assertIn(harman, (RESTORE / 'scripts/per3_restore.sh').read_text(encoding='utf-8'))
 
+    def test_install_stops_on_an_unknown_tracer(self):
+        # The hook was checked against K0942_3 only: on other firmware the
+        # installer must stop unless the card opts in.
+        text = (MODULE / 'scripts/per3_install.sh').read_text(encoding='utf-8')
+        branch = text[text.index('[ERROR] ${TARGET} (cksum ${ORIG_SUM}) is not Harman'):]
+        branch = branch[:branch.index('fi\n')]
+        self.assertIn('exit 1', branch)
+        self.assertIn('per3-any-firmware', text)
+        meta = json.loads((MODULE / 'module.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['compatible'], ['MMI3G+'])
+
     def test_restore_is_its_own_card(self):
         meta = json.loads((RESTORE / 'module.json').read_text(encoding='utf-8'))
         self.assertEqual(meta['run_script'], 'per3_restore.sh')
