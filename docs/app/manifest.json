@@ -1,5 +1,5 @@
 {
-    "generated": "2026-11-30",
+    "generated": "2026-12-01",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1228,7 +1228,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 2850
+                    "size": 3186
                 },
                 {
                     "path": "bin/devn-asix-universal.so",
