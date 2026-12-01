@@ -177,7 +177,7 @@ Google's tile server (`kh.google.com`) still answers, but the authentication end
 
 The `tools/` folder extracts the complete MMI 3G+ firmware: the `efs-system` flash filesystem, the QNX `ifs-root` boot image (LZO-compressed) and the QNX-deflate-wrapped binaries, so every SH4 program on the unit, `MMI3GApplication` included, is available for analysis.
 
-[docs/CUSTOM_APPS.md](docs/CUSTOM_APPS.md) covers the five ways to run your own code: SD scripts, flash-persistent scripts, GEM screens, OSGi bundles and native SH4 binaries. [research/HMI_ARCHITECTURE.md](research/HMI_ARCHITECTURE.md) has the 101-process boot graph and the hook points.
+[docs/CUSTOM_APPS.md](docs/CUSTOM_APPS.md) covers the five ways to run your own code: SD scripts, flash-persistent scripts, GEM screens, a Java hook inside the HMI and native SH4 binaries. [research/HMI_ARCHITECTURE.md](research/HMI_ARCHITECTURE.md) has the 101-process boot graph and the hook points.
 
 ### Firmware changes
 
