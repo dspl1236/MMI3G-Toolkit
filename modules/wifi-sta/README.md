@@ -103,7 +103,7 @@ scripts, not yet a run on a unit with DrGER's script.
 
 | Where | What | Undo |
 | --- | --- | --- |
-| HDD `/mnt/persistence/wifi-sta` (about 1 MB) | Driver, `wpa_supplicant`, `jitter-egd`, firmware, scripts, your hotspot configuration (root, mode 600), `boot.log` | `wifi-sta/REMOVE` card |
+| HDD `/mnt/persistence/wifi-sta` (about 1.2 MB) | Driver, `wpa_supplicant`, `jitter-egd`, firmware, scripts, `nettest` and `fetch`, your hotspot configuration (root, mode 600), `boot.log` | `wifi-sta/REMOVE` card |
 | `/mnt/efs-system/lsd/lsd.sh` | A five-line block marked `# BEGIN/END MMI WIFI-STA` that starts a background launcher; copy kept at `/mnt/efs-persist/wifi-sta-lsd.sh.pre` | `/mnt/efs-persist/wifi-sta-rollback.sh` (takes only the block out) |
 | `/mnt/efs-system/engdefs/WifiClient.esd`, `/mnt/efs-persist/wifi-sta/gem/` | The GEM screen and its button script | `wifi-sta/REMOVE` card |
 | `/HBpersistence/DLinkReplacesPPP` | The factory LAN-mode flag (empty file), if it is not already set | `wifi-sta/lan-mode.sh disable` |
@@ -232,6 +232,18 @@ cabin, so park within good range of the access point.
   `/mnt/efs-persist/wifi-sta/gem/engine-off` and restart.
 - `sta-mode.sh status` shows the engine's state and error count; the
   start-up log (`sloginfo`) shows the radio's transmit power and antenna.
+
+## Internet check and tools
+After the station starts at start-up, `sta-boot.sh` runs `nettest www.google.com 80` (a name
+lookup and a TCP connection: the unit has `ping` but no such check) and writes the result to
+`boot.log`, which the GEM's *Station status* shows: `internet check exit 0` means online
+(2 no DNS answer, 3 timeout, 4 refused). Over telnet:
+- `/mnt/persistence/wifi-sta/nettest <host> [port]`: the same check by hand;
+- `/mnt/persistence/wifi-sta/fetch <url> [file]`: HTTP GET (no HTTPS). With a file it saves there;
+  without one it is a download speed test in kbit/s.
+
+Both are the PCM-Forge SH4/QNX builds ([source](https://github.com/dspl1236/PCM-Forge/tree/main/tools/sh4-toolchain)),
+tested on a PCM 3.1 (2026-12-01) but not yet run on an MMI.
 
 ## If something goes wrong
 

@@ -1,6 +1,6 @@
 {
     "name": "wifi-sta",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Wi-Fi client (station mode): the MMI 3G+ joins a phone hotspot (WPA2-PSK) instead of running the car's access point, and the factory LAN mode routes online services through it. Ships a new 88W8688 station driver, wpa_supplicant 2.11 and Marvell's linux-firmware station firmware; the factory driver cannot do station mode.",
     "author": "chundla",
     "status": "alpha",

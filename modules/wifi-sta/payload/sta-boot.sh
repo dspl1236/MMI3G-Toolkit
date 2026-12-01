@@ -127,4 +127,15 @@ log "starting the station (sta-mode.sh start)."
 rc=$?
 sed -e 's/^/    /' "$out" >> "$log_file" 2>/dev/null
 log "sta-mode.sh start exit $rc (0 OK, 2 refused or FAIL, 3 PARTIAL)."
+# Internet check: nettest (PCM-Forge tools/sh4-toolchain/nettest.c) looks a
+# name up and opens a TCP connection; the unit has ping but no such check.
+# fetch sits beside it for a manual download or speed test over telnet:
+# /mnt/persistence/wifi-sta/fetch http://host/file [file]
+if [ "$rc" = 0 ] && [ -x "$home/nettest" ]; then
+    sleep 5
+    "$home/nettest" www.google.com 80 < /dev/null > "$run/wifi-sta-nettest.out" 2>&1
+    nt=$?
+    sed -e 's/^/    /' "$run/wifi-sta-nettest.out" >> "$log_file" 2>/dev/null
+    log "internet check exit $nt (0 connected, 2 no DNS answer, 3 timeout, 4 refused)."
+fi
 exit 0

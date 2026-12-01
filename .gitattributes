@@ -13,3 +13,7 @@ modules/wifi-sta/payload/mv8688-ctl binary
 modules/wifi-sta/payload/mv8688-probe binary
 modules/wifi-sta/payload/wpa_supplicant binary
 modules/wifi-sta/payload/jitter-egd binary
+modules/wifi-sta/payload/nettest binary
+modules/wifi-sta/payload/fetch binary
+modules/usb-net/bin/nettest binary
+modules/usb-net/bin/fetch binary

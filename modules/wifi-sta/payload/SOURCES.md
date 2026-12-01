@@ -52,3 +52,13 @@ The station driver was written using the Linux libertas driver as the
 reference for the station protocol. No libertas code is copied, but the
 driver is under libertas' licence, GPL-2.0, to be safe. Its source is the
 repository above.
+
+## nettest, fetch
+
+Network checks the unit lacks: `nettest HOST [PORT]` (name lookup + a TCP
+connection; `sta-boot.sh` logs it after the station starts) and `fetch URL
+[FILE]` (HTTP/1.0 GET: saves a file, or measures download speed). Freestanding
+SH4/QNX 6.3 programs, the same binaries PCM-Forge ships in its USB Ethernet
+module (car-tested on a PCM 3.1, 2026-12-01). Source and build:
+https://github.com/dspl1236/PCM-Forge/tree/main/tools/sh4-toolchain
+(`nettest.c`, `fetch.c`, `build.sh`; MIT).
