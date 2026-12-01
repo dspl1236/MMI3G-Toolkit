@@ -153,7 +153,7 @@ After the 3G network shutdown (US 2022, EU ongoing) the MMI 3G+'s built-in modem
 | **LTE SIM** | Any data-only plan | 1–2 GB a month is usually plenty |
 | **DC-DC power** | 12 V → 5 V converter | Powers the router from the fuse panel |
 
-**Wi-Fi instead of a router:** a Wi-Fi-to-USB bridge that presents itself as a plain AX88772 (`0b95:7720`) and hands out addresses by DHCP takes the place of the adapter, router and SIM: it joins a phone hotspot or home Wi-Fi. Use `lte` mode (`dhcp` for network access only); its car-side subnet must differ from the network it joins. Not car-tested yet.
+**Wi-Fi instead of a router:** a Wi-Fi-to-USB bridge that presents itself as a plain AX88772 (`0b95:7720`) and hands out addresses by DHCP takes the place of the adapter, router and SIM: it joins a phone hotspot or home Wi-Fi. Use `lte` mode (`dhcp` for network access only); its car-side subnet must differ from the network it joins. One such bridge is **Iris-AirASIX**, an ESP32-S3 dongle (car side `10.42.0.1/24`, so the unit gets `10.42.0.2`): [web installer](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/) (Chrome or Edge on a computer) and [user guide](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/guide.html). It works as a USB network adapter on a PC; it has not been tested in a car yet.
 
 **Setup:** build a card with the module in `lte` mode, boot the unit fully, insert the card, then reboot once so `DLinkReplacesPPP` takes effect. The driver loads from the card (the read-only firmware is never changed), so insert it again after each reboot. The other modes are `dhcp` (the default) and `static` (`172.16.42.1`, for a direct cable to a PC); both give a root telnet shell without an LTE router. See [modules/usb-net/README.md](modules/usb-net/README.md).
 

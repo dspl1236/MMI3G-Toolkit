@@ -41,6 +41,8 @@ any adapter: the unit's own driver already knows that ID. Use **lte** mode so on
 (**dhcp** for network access only). The bridge has to serve DHCP with a router and a DNS server, on a subnet that
 differs from the network it joins. No Wi-Fi bridge has been tested in a car yet.
 
+One such bridge is **Iris-AirASIX**, an ESP32-S3 dongle (car side `10.42.0.1/24`, so the unit gets `10.42.0.2`): [web installer](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/) (Chrome or Edge on a computer) and [user guide](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/guide.html). It works as a USB network adapter on a PC.
+
 ## Status
 **Beta.** Validated on a Porsche PCM 3.1 (PCM-Forge issue #7). MMI3G+/RNS-850 use the same
 QNX 6.3 io-net SH4 driver ABI — and the driver is itself from MMI3G+ MU9498 firmware — so it's
