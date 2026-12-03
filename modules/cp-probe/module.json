@@ -1,0 +1,17 @@
+{
+    "name": "cp-probe",
+    "version": "0.1.0",
+    "description": "Read-only Component Protection probe. Reports the unit's CP lock state — a lock verdict parsed from the CM Report (Vin St 0 = locked, 1 = paired), the exception-list status, FSC/VIN binding, and any FAZIT the unit has logged about itself — as a send-back bundle on the SD card. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
+    "author": "dspl1236",
+    "status": "alpha",
+    "compatible": ["MMI3G+", "RNS-850"],
+    "standalone": true,
+    "run_script": "cp_probe.sh",
+    "script_dir": "/scripts/CpProbe",
+    "installs_to_flash": false,
+    "uninstall": { "own_removal": true },
+    "scripts": [
+        "cp_probe.sh - read-only CP probe: lock verdict (Vin St) + exception-list status + FSC/VIN + self-logged FAZIT + best-effort TCP-1501, written as a send-back bundle to the card; changes nothing on the unit"
+    ],
+    "notes": "No guard files and no modes — insert the card, wait, remove it, and read var/cp-probe-*.log (the send-back bundle). The module never mounts efs-extended read-write and writes nothing to the unit; it is safe to run on any MMI 3G+/RNS-850. It is the read-only diagnostic half of the (CLI-only) cp-exception module: use it to see whether a unit is CP-locked before deciding anything. See modules/cp-probe/README.md."
+}
