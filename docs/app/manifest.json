@@ -184,14 +184,6 @@
                 {
                     "path": "scripts/cp_probe.sh",
                     "size": 10898
-                },
-                {
-                    "path": "scripts/mmi_ran.txt",
-                    "size": 42
-                },
-                {
-                    "path": "scripts/var/cp-probe-testrun.log",
-                    "size": 5108
                 }
             ]
         },
