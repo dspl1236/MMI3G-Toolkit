@@ -156,7 +156,7 @@
         },
         "cp-probe": {
             "status": "alpha",
-            "description": "Read-only Component Protection probe. Reports the unit's CP lock state — a lock verdict parsed from the CM Report (Vin St 0 = locked, 1 = paired), the exception-list status, FSC/VIN binding, and any FAZIT the unit has logged about itself — as a send-back bundle on the SD card. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
+            "description": "Read-only Component Protection probe (evidence bundle). Reports whether the unit is CP-locked without trusting one stale log line: it collects the live lock evidence - FSC validation markers (/HBpersistence/FSC/illegal/*), CP/SVM diagnostic history, enforcement lines in the security log - alongside the CM Report (Pr.Md/EL St./Vin St./State, which on a dead unit can be a stale 'paired' line left from a prior pairing), the exception-list status, FSC/VIN binding, a persistence inventory, and any self-logged FAZIT, then gives a cautious verdict. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
             "standalone": true,
             "run_script": "cp_probe.sh",
             "artifact": null,
@@ -175,15 +175,23 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 1499
+                    "size": 3166
                 },
                 {
                     "path": "module.json",
-                    "size": 1421
+                    "size": 2151
                 },
                 {
                     "path": "scripts/cp_probe.sh",
-                    "size": 5997
+                    "size": 10898
+                },
+                {
+                    "path": "scripts/mmi_ran.txt",
+                    "size": 42
+                },
+                {
+                    "path": "scripts/var/cp-probe-testrun.log",
+                    "size": 5108
                 }
             ]
         },

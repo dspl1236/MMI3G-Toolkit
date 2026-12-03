@@ -1,7 +1,7 @@
 {
     "name": "cp-probe",
-    "version": "0.1.0",
-    "description": "Read-only Component Protection probe. Reports the unit's CP lock state — a lock verdict parsed from the CM Report (Vin St 0 = locked, 1 = paired), the exception-list status, FSC/VIN binding, and any FAZIT the unit has logged about itself — as a send-back bundle on the SD card. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
+    "version": "0.2.0",
+    "description": "Read-only Component Protection probe (evidence bundle). Reports whether the unit is CP-locked without trusting one stale log line: it collects the live lock evidence - FSC validation markers (/HBpersistence/FSC/illegal/*), CP/SVM diagnostic history, enforcement lines in the security log - alongside the CM Report (Pr.Md/EL St./Vin St./State, which on a dead unit can be a stale 'paired' line left from a prior pairing), the exception-list status, FSC/VIN binding, a persistence inventory, and any self-logged FAZIT, then gives a cautious verdict. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
     "author": "dspl1236",
     "status": "alpha",
     "compatible": ["MMI3G+", "RNS-850"],
@@ -11,7 +11,7 @@
     "installs_to_flash": false,
     "uninstall": { "own_removal": true },
     "scripts": [
-        "cp_probe.sh - read-only CP probe: lock verdict (Vin St) + exception-list status + FSC/VIN + self-logged FAZIT + best-effort TCP-1501, written as a send-back bundle to the card; changes nothing on the unit"
+        "cp_probe.sh - read-only CP evidence bundle: live lock markers (FSC illegal/*, DTC history, enforcement log lines) + the CM Report (flagged when stale) + exception-list status + FSC/VIN binding + self-logged FAZIT + a persistence inventory + best-effort TCP-1501, written as a send-back bundle to the card; emits a cautious locked / paired / indeterminate verdict; changes nothing on the unit"
     ],
-    "notes": "No guard files and no modes — insert the card, wait, remove it, and read var/cp-probe-*.log (the send-back bundle). The module never mounts efs-extended read-write and writes nothing to the unit; it is safe to run on any MMI 3G+/RNS-850. It is the read-only diagnostic half of the (CLI-only) cp-exception module: use it to see whether a unit is CP-locked before deciding anything. See modules/cp-probe/README.md."
+    "notes": "No guard files and no modes - insert the card, wait, remove it, and read var/cp-probe-*.log (the send-back bundle). IMPORTANT: a 'CM Report: ... Vin St. 1, State 20' line is the healthy-paired baseline, but a unit that no longer boots keeps that line from a PRIOR pairing, so the line alone cannot tell locked from paired - this probe cross-checks the live FSC/CP markers and, when the log looks clean but may be stale, defers to the operator (is the unit actually working?). The module never mounts efs-extended read-write and writes nothing to the unit; safe on any MMI 3G+/RNS-850. It is the read-only diagnostic half of the (CLI-only) cp-exception module. See modules/cp-probe/README.md."
 }
