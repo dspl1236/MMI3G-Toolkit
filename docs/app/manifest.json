@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-01",
+    "generated": "2026-12-03",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -151,6 +151,39 @@
                 {
                     "path": "scripts/scanner_install.sh",
                     "size": 5975
+                }
+            ]
+        },
+        "cp-probe": {
+            "status": "alpha",
+            "description": "Read-only Component Protection probe. Reports the unit's CP lock state — a lock verdict parsed from the CM Report (Vin St 0 = locked, 1 = paired), the exception-list status, FSC/VIN binding, and any FAZIT the unit has logged about itself — as a send-back bundle on the SD card. Writes NOTHING to the unit (no read-write mount, no file changes) and never touches the gateway or any CP credential. A diagnostic only.",
+            "standalone": true,
+            "run_script": "cp_probe.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/CpProbe",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": false,
+            "compatible": [
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "README.md",
+                    "size": 1499
+                },
+                {
+                    "path": "module.json",
+                    "size": 1421
+                },
+                {
+                    "path": "scripts/cp_probe.sh",
+                    "size": 5997
                 }
             ]
         },
