@@ -208,15 +208,15 @@ const MODULES_DISPLAY = [
   { id: "quick-health", name: "Quick health", status: "alpha",
     desc: "A 20-second check of the unit: firmware, GEM, free space, network and the Wi-Fi client.",
     compat: ["3G", "3G+", "RNS-850"], category: "diag",
-    prereq: null, detail: "Writes a short report to var/health/ on the card and changes nothing on the unit. It shows the firmware train and variant, whether the GEM is enabled, free space on the HDD, efs-system, efs-persist and the navigation disk, the default route with gateway, internet and name-lookup pings, and the Wi-Fi client's status and lease. Every command has a time limit. Read the result on the Check card tab. Use System info when you need everything." },
+    prereq: null, detail: "Writes a short report to var/health/ on the card and changes nothing on the unit. It shows the firmware train and variant, whether the GEM marker file is present, free space on the HDD, efs-system, efs-persist and the navigation disk, the default route with gateway, internet and name-lookup pings, and the Wi-Fi client's status and lease. Every command has a time limit. Read the result on the Check card tab. Use System info when you need everything." },
   { id: "cp-probe", name: "CP probe", status: "alpha",
     desc: "Read-only Component-Protection check: gathers the live lock evidence to report whether the unit is CP-locked, and flags a stale \"paired\" log line. Changes nothing.",
     compat: ["3G+", "RNS-850"], category: "diag",
     prereq: null, detail: "Collects the live lock evidence — FSC validation markers (/HBpersistence/FSC/illegal/*), CP/SVM diagnostic history, and enforcement lines in the security log — alongside the CM Report (Vin St/State), which on a unit that no longer boots can be a stale \"paired\" line left from a prior pairing, plus the exception-list status, FSC/VIN binding, a persistence inventory (names only), and any self-logged FAZIT, into a send-back bundle on the card (var/cp-probe-*.log). Emits a cautious locked / paired / indeterminate verdict, and when the log looks clean but may be stale it defers to the obvious ground truth: is the unit actually working? Writes nothing to the unit — no read-write mount, no file changes — and never touches the gateway or any CP credential. A diagnostic only; read the result on the Check card tab." },
   { id: "gem-activator", name: "GEM activator", status: "tested",
-    desc: "Turns on the Green Engineering Menu from the card, without VCDS.",
+    desc: "Sets the Green Engineering Menu's start-up marker from the card. If the menu does not open, use VCDS (5F, channel 6).",
     compat: ["3G", "3G+", "RNS-850"], category: "system",
-    prereq: null, detail: "Creates the DBGModeActive file marker checked by the MMI firmware at boot. Reboot after running to activate GEM. Confirmed working on MMI 3G+." },
+    prereq: null, detail: "Creates /HBpersistence/DBGModeActive, the marker the unit checks at start-up, and copies the GEM control scripts to efs-system; restart the MMI afterwards. The marker alone opens the menu on the Porsche PCM 3.1. On an Audi it is not always enough (an A4 B8.5 kept the menu closed, issue #55): if the menu's button combination (CAR + BACK on the A6/A7/A8, CAR + MENU on the A4/A5/Q5 3G+, CAR + SETUP on the 3G) does nothing after a restart, set address 5F, adaptation channel 6 to 1 with VCDS or ODIS." },
   { id: "gauges-dashboard", name: "Gauges dashboard", status: "tested",
     desc: "Live voltage, GPS and system data in the GEM, with logging.",
     compat: ["3G", "3G+", "RNS-850"], category: "gem",
@@ -507,6 +507,17 @@ function generateRunSh(selected, manifest, overrides) {
       "echo \"[OK] efs-system remounted rw\"",
       "echo \"\"",
       "",
+      "# put <file> <dest> [x]: copy one file onto efs-system (x: make it",
+      "# executable). A failed copy fails the run instead of passing as installed.",
+      "put() {",
+      "    if cp -v \"$1\" \"$2\" && { [ \"$3\" != x ] || chmod +x \"$2\"; }; then",
+      "        return 0",
+      "    fi",
+      "    echo \"[FAIL] could not install ${1##*/} to $2\"",
+      "    RUN_FAILED=1",
+      "    return 1",
+      "}",
+      "",
       "# Install shared platform.sh helper (sourced by module scripts)",
       "if [ -f \"${SDPATH}/scripts/common/platform.sh\" ]; then",
       "    mkdir -p \"${EFSDIR}/scripts/common\"",
@@ -573,13 +584,15 @@ function generateRunSh(selected, manifest, overrides) {
       lines.push("fi");
 
       if (installsToFlash && shFiles.length > 0) {
+        // The module's own script may have left efs-system read-only
+        // (gem_enable.sh remounts it so when it finishes).
+        lines.push("mount -uw ${EFSDIR} 2>/dev/null");
         lines.push(`SCRIPTDIR="\${EFSDIR}${scriptDir}"`);
-        lines.push("mkdir -p ${SCRIPTDIR}");
+        lines.push("mkdir -p ${SCRIPTDIR} || { echo \"[FAIL] could not create ${SCRIPTDIR}\"; RUN_FAILED=1; }");
         for (const f of shFiles) {
           const name = f.path.split("/").pop();
           lines.push(`if [ -f "\${SDPATH}/scripts/${name}" ]; then`);
-          lines.push(`    cp -v "\${SDPATH}/scripts/${name}" "\${SCRIPTDIR}/${name}"`);
-          lines.push(`    chmod +x "\${SCRIPTDIR}/${name}"`);
+          lines.push(`    put "\${SDPATH}/scripts/${name}" "\${SCRIPTDIR}/${name}" x`);
           lines.push("fi");
         }
       }
@@ -588,21 +601,18 @@ function generateRunSh(selected, manifest, overrides) {
       for (const f of esdFiles) {
         const name = f.path.split("/").pop();
         lines.push(`    if [ -f "\${SDPATH}/engdefs/${name}" ]; then`);
-        lines.push(`        cp -v "\${SDPATH}/engdefs/${name}" "\${ENGDEFS}/${name}"`);
-        lines.push(`        echo "[INST] ${name}"`);
+        lines.push(`        put "\${SDPATH}/engdefs/${name}" "\${ENGDEFS}/${name}" && echo "[INST] ${name}"`);
         lines.push(`    fi`);
       }
       lines.push(`fi`);
       if (shFiles.length > 0) {
         lines.push(`SCRIPTDIR="\${EFSDIR}${scriptDir}"`);
-        lines.push(`mkdir -p \${SCRIPTDIR}`);
+        lines.push("mkdir -p ${SCRIPTDIR} || { echo \"[FAIL] could not create ${SCRIPTDIR}\"; RUN_FAILED=1; }");
         lines.push(`if [ -d "\${SDPATH}/scripts" ]; then`);
         for (const f of shFiles) {
           const name = f.path.split("/").pop();
           lines.push(`    if [ -f "\${SDPATH}/scripts/${name}" ]; then`);
-          lines.push(`        cp -v "\${SDPATH}/scripts/${name}" "\${SCRIPTDIR}/${name}"`);
-          lines.push(`        chmod +x "\${SCRIPTDIR}/${name}"`);
-          lines.push(`        echo "[INST] ${name}"`);
+          lines.push(`        put "\${SDPATH}/scripts/${name}" "\${SCRIPTDIR}/${name}" x && echo "[INST] ${name}"`);
           lines.push(`    fi`);
         }
         lines.push(`fi`);
@@ -627,7 +637,7 @@ function generateRunSh(selected, manifest, overrides) {
   lines.push(`echo " Modules installed: ${selected.length}"`);
   lines.push("echo \" Log: ${LOGFILE}\"");
   lines.push("echo \"\"");
-  lines.push("echo \" Open GEM (CAR + BACK) to access new screens\"");
+  lines.push("echo \" Open the GEM (CAR + BACK on A6/A7/A8, CAR + MENU on A4/A5/Q5 3G+, CAR + SETUP on 3G) to see new screens\"");
   lines.push("echo \"============================================\"");
   lines.push("");
   lines.push("# The status screen shows DONE or FAILED from finish() at exit.");
@@ -2010,7 +2020,7 @@ function App() {
     "Start the MMI and let it boot fully (3 minutes or more)",
     "Insert the card; the screen shows the progress, then done",
     "Remove the card and restart the MMI",
-    "Open the GEM with CAR + BACK (C7)",
+    "Open the GEM: CAR + BACK (A6/A7/A8), CAR + MENU (A4/A5/Q5 3G+) or CAR + SETUP (3G). Still closed: set 5F adaptation channel 6 to 1 with VCDS or ODIS",
   ];
 
   const panel = h("aside", { className: "panel", ref: panelRef, "aria-label": "Your card" },

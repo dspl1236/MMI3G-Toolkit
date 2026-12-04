@@ -100,7 +100,7 @@ class QuickHealthTests(unittest.TestCase):
         out, report = self.run_it()
         self.assertEqual(report.splitlines()[0], '# MMI3G-Toolkit quick health')
         for line in ('card built: 2026-11-28 20:00 UTC', 'train: HN+R_US_AU_K0942_3', 'variant: 9411',
-                     'qnx: 6.3.2', 'gem: enabled',
+                     'qnx: 6.3.2', 'gem: marker present',
                      'hdd (/mnt/persistence): 162843 KB free, 8% used',
                      'efs-system: 1712 KB free, 96% used',
                      'efs-persist: 25794 KB free, 13% used',
@@ -115,7 +115,7 @@ class QuickHealthTests(unittest.TestCase):
                      'RESULT: done'):
             self.assertIn(line + '\n', report, report)
         # The same summary goes to the card's log.
-        self.assertIn('[quick-health] gem: enabled', out.stdout)
+        self.assertIn('[quick-health] gem: marker present', out.stdout)
         self.assertIn('[quick-health] report: ', out.stdout)
         # Read only: the report is the only file it wrote.
         written = sorted(p.relative_to(self.sd).as_posix() for p in self.sd.rglob('*') if p.is_file())
@@ -127,7 +127,7 @@ class QuickHealthTests(unittest.TestCase):
         self.tool('netstat', '#!/bin/sh\necho "Routing tables"\n')
         (self.unit / 'HBpersistence' / 'DBGModeActive').unlink()
         out, report = self.run_it()
-        for line in ('gem: not enabled', 'default route: none', 'gateway ping: no default route',
+        for line in ('gem: marker absent', 'default route: none', 'gateway ping: no default route',
                      'internet ping (1.1.1.1): no default route', 'wifi client: not installed', 'RESULT: done'):
             self.assertIn(line + '\n', report, report)
         self.assertFalse(self.calls.exists())   # nothing to ping without a route

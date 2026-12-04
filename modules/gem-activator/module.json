@@ -1,7 +1,7 @@
 {
     "name": "gem-activator",
-    "version": "3.0.0",
-    "description": "Enable/disable the Green Engineering Menu from SD card — creates /HBpersistence/DBGModeActive. No VCDS needed!",
+    "version": "3.0.1",
+    "description": "Enable/disable the Green Engineering Menu from SD card — creates /HBpersistence/DBGModeActive. If the menu stays closed on an Audi, set 5F adaptation channel 6 with VCDS/ODIS.",
     "author": "dspl1236",
     "status": "ready",
     "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
@@ -15,6 +15,6 @@
         "gem_status.sh - Check GEM activation state"
     ],
     "mechanism": "touch /HBpersistence/DBGModeActive — checked by MMI3GApplication (Audi) and PCM3Root (Porsche) at boot. Same file, same path, both platforms.",
-    "notes": "v3.0: Discovered DBGModeActive file marker in firmware RE. No longer requires VCDS/ODIS for activation. Confirmed working on Cayenne 958 PCM 3.1. Testing on Audi C7 A6 MMI3G+ K0942.",
+    "notes": "v3.0: Discovered DBGModeActive file marker in firmware RE. Confirmed working on Cayenne 958 PCM 3.1. On Audi the marker is not always enough: an A4 B8.5 (P0900 and K0942_3) kept the menu closed with it (issue #55), so VCDS/ODIS 5F channel 6 remains the fallback. v3.0.1: run.sh remounts efs-system after gem_enable.sh and checks the helper copies (#55).",
     "uninstall": {"note": "the GEM stays enabled: run gem_disable.sh first (GEM or the gem-activator card) if you want it off"}
 }
