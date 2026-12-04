@@ -14,12 +14,15 @@ echo " Train: $(cat /dev/shmem/sw_trainname.txt 2>/dev/null)"
 echo "============================================"
 echo ""
 
-# Check DBGModeActive (THE enable flag)
+# Check DBGModeActive, the start-up marker. On the PCM 3.1 it opens the menu;
+# on an Audi the menu can also need 5F adaptation channel 6 (issue #55), which
+# this script cannot read, so it reports the marker only.
 if [ -f /HBpersistence/DBGModeActive ]; then
-    echo "[GEM] ENABLED — /HBpersistence/DBGModeActive exists"
+    echo "[GEM] marker present: /HBpersistence/DBGModeActive"
     ls -la /HBpersistence/DBGModeActive
+    echo "      (menu still closed after a restart? set 5F adaptation channel 6 = 1)"
 else
-    echo "[GEM] DISABLED — /HBpersistence/DBGModeActive not found"
+    echo "[GEM] marker absent: /HBpersistence/DBGModeActive not found"
 fi
 echo ""
 

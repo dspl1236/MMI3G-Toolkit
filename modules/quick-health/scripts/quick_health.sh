@@ -55,7 +55,9 @@ VARIANT=
 for f in /etc/pci-3g_*.cfg; do
     [ -f "$f" ] && VARIANT=$(echo "$f" | sed -n 's|.*/pci-3g_\([0-9]*\)\.cfg|\1|p')
 done
-if [ -f /HBpersistence/DBGModeActive ]; then GEM=enabled; else GEM="not enabled"; fi
+# The marker file only: on an Audi the menu can also need 5F adaptation
+# channel 6 (issue #55), which the unit's shell cannot read.
+if [ -f /HBpersistence/DBGModeActive ]; then GEM="marker present"; else GEM="marker absent"; fi
 
 progress "free space"
 DF=$(run_bounded "${MMI_CMD_BUDGET}" df -k 2>/dev/null)

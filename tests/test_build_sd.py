@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -544,6 +545,66 @@ class RunShStatusScreenTests(unittest.TestCase):
         out, log = self.run_card('system-info', 'exit 1')
         self.assertEqual(self.flag(), '', log + out.stderr)
         self.assertIn('[WARN] system-info script exited 1', log)
+
+
+class RunShFlashCopyTests(unittest.TestCase):
+    """Issue #55: gem_enable.sh remounts efs-system read-only when it finishes, and
+    run.sh then copied the GEM helpers with no remount and no check, so a card whose
+    copies all failed still said DONE. A stand-in efs-system folder and a fake
+    mount (-ur: no write permission, -uw: write permission) replay that."""
+
+    flag = RunShStatusScreenTests.flag
+
+    def setUp(self):
+        RunShStatusScreenTests.setUp(self)
+        if os.geteuid() == 0:
+            self.skipTest('root ignores the read-only stand-in')
+        self.efs = self.base / 'efs-system'
+        self.efs.mkdir()
+
+    def fake_mount(self, remount_works):
+        rw = 'chmod -R u+w "$d"' if remount_works else ':'
+        mount = self.bin / 'mount'
+        mount.write_text('#!/bin/sh\nfor d; do :; done\n'
+                         f'case "$1" in -ur) chmod -R a-w "$d";; -uw) {rw};; esac\nexit 0\n')
+        mount.chmod(0o755)
+
+    def run_gem_card(self):
+        card = self.base / 'card'
+        self.builder.build_sd(['gem-activator'], self.modules, str(card))
+        run_sh = card / 'run.sh'
+        text = run_sh.read_text()
+        self.assertEqual(text.count('EFSDIR="/mnt/efs-system"'), 1)
+        run_sh.write_text(text.replace('EFSDIR="/mnt/efs-system"', f'EFSDIR="{self.efs}"'))
+        # gem_enable.sh's ending: efs-system back to read-only
+        (card / 'scripts' / 'gem_enable.sh').write_text(f'#!/bin/sh\nmount -ur "{self.efs}"\nexit 0\n')
+        env = {'PATH': f'{self.bin}:/usr/bin:/bin', 'HOME': str(self.base)}
+        out = subprocess.run([str(self.bin / 'ksh'), str(run_sh), str(card)],
+                             capture_output=True, text=True, timeout=60, env=env)
+        self.addCleanup(subprocess.run, ['chmod', '-R', 'u+w', str(self.efs)])
+        log = ''.join(p.read_text() for p in (card / 'var').glob('install-*.log'))
+        return out, log
+
+    def test_the_gem_helpers_are_copied_after_the_module_remounts_read_only(self):
+        self.fake_mount(remount_works=True)
+        out, log = self.run_gem_card()
+        for name in ('gem_enable.sh', 'gem_disable.sh', 'gem_status.sh'):
+            path = self.efs / 'scripts' / 'GEM' / name
+            self.assertTrue(path.is_file(), log)
+            self.assertTrue(os.access(path, os.X_OK), name)
+        self.assertNotIn('[FAIL]', log)
+        self.assertIn('[OK] gem-activator installed', log)
+        self.assertEqual(self.flag(), '', log + out.stderr)
+
+    def test_failed_helper_copies_fail_the_run(self):
+        self.fake_mount(remount_works=False)
+        out, log = self.run_gem_card()
+        self.assertFalse((self.efs / 'scripts' / 'GEM' / 'gem_status.sh').exists())
+        self.assertIn('[FAIL] could not create', log)
+        self.assertIn('[FAIL] could not install gem_status.sh to ', log)
+        self.assertIn('[FAIL] gem-activator did not install', log)
+        self.assertIn('Installation FAILED', log)
+        self.assertEqual(self.flag(), 'FAIL\n', log + out.stderr)
 
 
 if __name__ == '__main__':

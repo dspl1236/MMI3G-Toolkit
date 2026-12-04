@@ -70,7 +70,7 @@ python builder/build_sd.py -m system-info -o F:\
 3. Insert the card into slot 1 or 2. The card runs when it goes into a running unit; a card that was already in at start-up does not run, so take it out and put it back.
 4. Wait for the card to finish. On most MMI 3G+ units a status screen shows each step and then **DONE** or **FAILED**; other units show simpler picture screens.
 5. Remove the card.
-6. Open the GEM (hold **CAR + BACK** on 3G+, **CAR + SETUP** on 3G High and RNS-850). New screens appear in the menu.
+6. Open the GEM: hold **CAR + BACK** on the 3G+ in the A6/A7/A8, **CAR + MENU** on the 3G+ in the A4/A5/Q5 (B8.5), **CAR + SETUP** on 3G High and RNS-850. New screens appear in the menu.
 
 ### Check what a card did
 
@@ -88,7 +88,7 @@ The uninstall card removes every module's GEM screens and flash scripts. It prin
 
 Modules with GEM screens need the GEM enabled. There are two ways:
 
-- **From the card:** add `gem-activator`. It creates `/HBpersistence/DBGModeActive`, the marker the unit checks at start-up, then reboot. This is confirmed on the Porsche PCM 3.1 (same Harman platform); on Audi the check sits in the HMI's Java layer. `gem_disable.sh` removes the marker.
+- **From the card:** add `gem-activator`. It creates `/HBpersistence/DBGModeActive`, the marker the unit checks at start-up, then reboot. This is confirmed on the Porsche PCM 3.1 (same Harman platform); on Audi the check sits in the HMI's Java layer, and the marker alone is not always enough: an A4 B8.5 kept the menu closed with it ([#55](https://github.com/dspl1236/MMI3G-Toolkit/issues/55)). Quick health and System info report whether the marker is present, not whether the menu opens. `gem_disable.sh` removes the marker.
 - **With a diagnostic tool:** VCDS/VCP: address `5F` (Information Electr.) → Adaptation → channel `6` → value `1` → Save. ODIS: the same channel. Use this if the menu does not open after the card.
 
 To reboot the MMI, hold **MENU + the rotary knob + the upper-right soft key** for about 3 seconds.
