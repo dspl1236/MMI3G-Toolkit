@@ -1227,11 +1227,11 @@
             "files": [
                 {
                     "path": "module.json",
-                    "size": 933
+                    "size": 1213
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 30638
+                    "size": 31344
                 }
             ]
         },
