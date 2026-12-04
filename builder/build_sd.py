@@ -557,6 +557,9 @@ def resolve_selected_modules(
     return resolved, auto_added
 
 
+# A module's script folder on efs-system; failing to create it fails the run.
+MKDIR_SCRIPTDIR = 'mkdir -p ${SCRIPTDIR} || { echo "[FAIL] could not create ${SCRIPTDIR}"; RUN_FAILED=1; }'
+
 def generate_run_sh(selected_modules: list, modules: dict) -> str:
     """Generate the combined run.sh for selected modules."""
     needs_flash_install = any(
@@ -670,6 +673,17 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
             'echo "[OK] efs-system remounted rw"',
             'echo ""',
             '',
+            '# put <file> <dest> [x]: copy one file onto efs-system (x: make it',
+            '# executable). A failed copy fails the run instead of passing as installed.',
+            'put() {',
+            '    if cp -v "$1" "$2" && { [ "$3" != x ] || chmod +x "$2"; }; then',
+            '        return 0',
+            '    fi',
+            '    echo "[FAIL] could not install ${1##*/} to $2"',
+            '    RUN_FAILED=1',
+            '    return 1',
+            '}',
+            '',
             '# Install shared platform.sh helper (sourced by module scripts)',
             'if [ -f "${SDPATH}/scripts/common/platform.sh" ]; then',
             '    mkdir -p "${EFSDIR}/scripts/common"',
@@ -734,16 +748,15 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
                 scripts_dir = None
             if scripts_dir and os.path.isdir(scripts_dir):
                 script_dest = meta.get('script_dir', f'/scripts/{mod_name}')
+                # The module's own script may have left efs-system read-only
+                # (gem_enable.sh remounts it so when it finishes).
+                lines.append('mount -uw ${EFSDIR} 2>/dev/null')
                 lines.append(f'SCRIPTDIR="${{EFSDIR}}{script_dest}"')
-                lines.append(f'mkdir -p ${{SCRIPTDIR}}')
+                lines.append(MKDIR_SCRIPTDIR)
                 for script in sorted(os.listdir(scripts_dir)):
                     if script.endswith('.sh'):
                         lines.append(f'if [ -f "${{SDPATH}}/scripts/{script}" ]; then')
-                        lines.append(
-                            f'    cp -v "${{SDPATH}}/scripts/{script}" '
-                            f'"${{SCRIPTDIR}}/{script}"'
-                        )
-                        lines.append(f'    chmod +x "${{SCRIPTDIR}}/{script}"')
+                        lines.append(f'    put "${{SDPATH}}/scripts/{script}" "${{SCRIPTDIR}}/{script}" x')
                         lines.append(f'fi')
         elif installs_to_flash:
             # Standard module — install engdefs and scripts
@@ -757,11 +770,7 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
                 for esd in sorted(os.listdir(engdefs_dir)):
                     if esd.endswith('.esd'):
                         lines.append(f'    if [ -f "${{SDPATH}}/engdefs/{esd}" ]; then')
-                        lines.append(
-                            f'        cp -v "${{SDPATH}}/engdefs/{esd}" '
-                            f'"${{ENGDEFS}}/{esd}"'
-                        )
-                        lines.append(f'        echo "[INST] {esd}"')
+                        lines.append(f'        put "${{SDPATH}}/engdefs/{esd}" "${{ENGDEFS}}/{esd}" && echo "[INST] {esd}"')
                         lines.append(f'    fi')
 
             lines.append('fi')
@@ -771,18 +780,13 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
             if os.path.isdir(scripts_dir):
                 script_dest = meta.get('script_dir', f'/scripts/{mod_name}')
                 lines.append(f'SCRIPTDIR="${{EFSDIR}}{script_dest}"')
-                lines.append(f'mkdir -p ${{SCRIPTDIR}}')
+                lines.append(MKDIR_SCRIPTDIR)
                 lines.append(f'if [ -d "${{SDPATH}}/scripts" ]; then')
 
                 for script in sorted(os.listdir(scripts_dir)):
                     if script.endswith('.sh'):
                         lines.append(f'    if [ -f "${{SDPATH}}/scripts/{script}" ]; then')
-                        lines.append(
-                            f'        cp -v "${{SDPATH}}/scripts/{script}" '
-                            f'"${{SCRIPTDIR}}/{script}"'
-                        )
-                        lines.append(f'        chmod +x "${{SCRIPTDIR}}/{script}"')
-                        lines.append(f'        echo "[INST] {script}"')
+                        lines.append(f'        put "${{SDPATH}}/scripts/{script}" "${{SCRIPTDIR}}/{script}" x && echo "[INST] {script}"')
                         lines.append(f'    fi')
 
                 lines.append('fi')
@@ -807,7 +811,7 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
         f'echo " Modules installed: {len(selected_modules)}"',
         'echo " Log: ${LOGFILE}"',
         'echo ""',
-        'echo " Open GEM (CAR + BACK) to access new screens"',
+        'echo " Open the GEM (CAR + BACK on A6/A7/A8, CAR + MENU on A4/A5/Q5 3G+, CAR + SETUP on 3G) to see new screens"',
         'echo "============================================"',
         '',
         '# The status screen shows DONE or FAILED from finish() at exit.',
@@ -1027,7 +1031,7 @@ def build_sd(selected_modules: list, modules: dict, output_dir: str):
     print(f"  2. Copy contents of {output_dir}/ to card root")
     print("  3. Boot MMI fully, then insert SD card")
     print("  4. Wait 30s, remove card")
-    print("  5. Open GEM (CAR + BACK) to see new screens")
+    print("  5. Open the GEM (CAR + BACK on A6/A7/A8, CAR + MENU on A4/A5/Q5 3G+, CAR + SETUP on 3G) to see new screens")
 
 
 def build_uninstall_sd(output_dir: str):

@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-03",
+    "generated": "2026-12-04",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -411,7 +411,7 @@
         },
         "gem-activator": {
             "status": "ready",
-            "description": "Enable/disable the Green Engineering Menu from SD card — creates /HBpersistence/DBGModeActive. No VCDS needed!",
+            "description": "Enable/disable the Green Engineering Menu from SD card — creates /HBpersistence/DBGModeActive. If the menu stays closed on an Audi, set 5F adaptation channel 6 with VCDS/ODIS.",
             "standalone": true,
             "run_script": "gem_enable.sh",
             "artifact": null,
@@ -443,7 +443,7 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 1115
+                    "size": 1352
                 },
                 {
                     "path": "scripts/gem_disable.sh",
@@ -451,11 +451,11 @@
                 },
                 {
                     "path": "scripts/gem_enable.sh",
-                    "size": 3402
+                    "size": 3806
                 },
                 {
                     "path": "scripts/gem_status.sh",
-                    "size": 1413
+                    "size": 1673
                 }
             ]
         },
@@ -1134,7 +1134,7 @@
                 },
                 {
                     "path": "scripts/quick_health.sh",
-                    "size": 5188
+                    "size": 5332
                 }
             ]
         },
@@ -1231,7 +1231,7 @@
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 30578
+                    "size": 30638
                 }
             ]
         },

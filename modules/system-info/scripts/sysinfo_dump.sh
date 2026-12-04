@@ -167,10 +167,10 @@ echo "================================================================"
 echo ""
 echo "--- DBGModeActive (GEM file marker) ---"
 if [ -f /HBpersistence/DBGModeActive ]; then
-    echo "STATUS: ENABLED (/HBpersistence/DBGModeActive exists)"
+    echo "STATUS: marker present (/HBpersistence/DBGModeActive exists; on an Audi the menu can also need 5F channel 6)"
     ls -la /HBpersistence/DBGModeActive
 else
-    echo "STATUS: DISABLED (file not present)"
+    echo "STATUS: marker absent (file not present)"
 fi
 
 echo ""
