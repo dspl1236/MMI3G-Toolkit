@@ -35,6 +35,21 @@ Build a stick with the toolkit web app (or copy `copie_scr.sh` + `usb_net_run.sh
 Read `mmi_usbnet_<timestamp>.txt`; if it shows an `inet`, `telnet <IP>` (port 23 `root`, or
 2323 raw shell). `/etc` is read-only — re-insert after each reboot.
 
+## Internet check and tools
+The unit has `ping` but no way to test a name lookup and a connection, and no `wget`. The card
+carries two small SH4/QNX programs (about 67 KB each, the same ones PCM-Forge ships;
+[source](https://github.com/dspl1236/PCM-Forge/tree/main/tools/sh4-toolchain)):
+- the log ends with an **internet check**: `nettest www.google.com 80` (exit 0 connected,
+  2 no DNS answer, 3 timeout, 4 refused), when there is a default route. In `lte` mode the
+  route comes with the reboot, so the check says so instead;
+- both stay in RAM for the session, for use over telnet: `/tmp/nettest <host> [port]` and
+  `/tmp/fetch <url> [file]` (HTTP GET, no HTTPS; with a file it saves there, without one it is a
+  download speed test in kbit/s). The log lists where they are (`/tmp` or `/fs/tmpfs`).
+
+Not yet run on an MMI: the binaries are the PCM 3.1 builds, tested there (2026-12-01). The
+MMI 3G+ has the same QNX 6.3 SH4 libraries, and the PCM's status-screen binary already runs on it
+unchanged.
+
 ## Wi-Fi bridges
 A device that presents itself as a plain **AX88772** (`0b95:7720`), such as a Wi-Fi-to-USB bridge, is driven like
 any adapter: the unit's own driver already knows that ID. Use **lte** mode so online services go through it

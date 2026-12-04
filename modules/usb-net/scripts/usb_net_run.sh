@@ -90,6 +90,16 @@ DUP
     echo "[..] lte: DLinkReplacesPPP + usedhcp set, dhcp-up installed, DNS 8.8.8.8" >> "$LOG"
 fi
 
+# --- network tools for this session: nettest (name lookup + a TCP connection)
+#     and fetch (HTTP GET: a download or a speed test), copied to RAM. The unit
+#     has ping but neither. Source: PCM-Forge tools/sh4-toolchain ---
+TOOLS=""
+for t in nettest fetch; do
+    for c in "${USBROOT}/bin/$t" "${USBROOT}/scripts/USBNet/$t"; do
+        [ -f "$c" ] && cp "$c" "${TMPD}/$t" 2>/dev/null && chmod +x "${TMPD}/$t" && { TOOLS="$TOOLS ${TMPD}/$t"; break; }
+    done
+done
+
 # --- telnet: inetd (port 23) + raw root shell on 2323 (session only) ---
 slay -f inetd 2>/dev/null; sleep 1
 /usr/sbin/inetd 2>/dev/null &
@@ -99,6 +109,17 @@ echo "2323 stream tcp nowait root /bin/ksh ksh -i" > /dev/shmem/inetd_2323.conf
 {
     echo ""; echo "--- ifconfig ---"; ifconfig 2>&1
     echo ""; echo "--- driver log ---"; sloginfo 2>/dev/null | grep -iE 'asix|devn-ax|mii|media|baset|duplex|transceiver|8877' | sed -e ':a' -e '$q' -e 'N' -e '26,$D' -e 'ba'
+    echo ""; echo "--- internet check ---"
+    route -n show 2>&1
+    if [ ! -x "${TMPD}/nettest" ]; then
+        echo "(nettest not on the card)"
+    elif route -n show 2>/dev/null | grep -q "^default"; then
+        "${TMPD}/nettest" www.google.com 80 < /dev/null
+        echo "nettest exit $? (0 connected, 2 no DNS answer, 3 timeout, 4 refused)"
+    else
+        echo "no default route: local network only (lte: the route comes with the reboot)"
+    fi
+    [ -n "$TOOLS" ] && echo "tools for this session (telnet):$TOOLS"
     echo ""; echo "telnet: port 23 (login root) or 2323 (raw shell) once you have an inet address."
     [ "$MODE" = "lte" ] && echo "lte: reboot the unit for DLinkReplacesPPP to take effect for online services."
 } >> "$LOG" 2>&1

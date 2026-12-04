@@ -1261,19 +1261,27 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 3238
+                    "size": 4245
                 },
                 {
                     "path": "bin/devn-asix-universal.so",
                     "size": 75540
                 },
                 {
+                    "path": "bin/fetch",
+                    "size": 67532
+                },
+                {
+                    "path": "bin/nettest",
+                    "size": 67024
+                },
+                {
                     "path": "module.json",
-                    "size": 2073
+                    "size": 2137
                 },
                 {
                     "path": "scripts/usb_net_run.sh",
-                    "size": 4797
+                    "size": 5792
                 }
             ]
         },
@@ -1302,7 +1310,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 13123
+                    "size": 13915
                 },
                 {
                     "path": "module.json",
@@ -1310,7 +1318,7 @@
                 },
                 {
                     "path": "payload/CKSUMS",
-                    "size": 806
+                    "size": 853
                 },
                 {
                     "path": "payload/LICENSES/GPL-2.0.txt",
@@ -1338,7 +1346,7 @@
                 },
                 {
                     "path": "payload/SOURCES.md",
-                    "size": 3987
+                    "size": 4486
                 },
                 {
                     "path": "payload/WifiClient.esd",
@@ -1351,6 +1359,10 @@
                 {
                     "path": "payload/devn-mv8688sta.so",
                     "size": 94787
+                },
+                {
+                    "path": "payload/fetch",
+                    "size": 67532
                 },
                 {
                     "path": "payload/gem-install.sh",
@@ -1381,6 +1393,10 @@
                     "size": 98925
                 },
                 {
+                    "path": "payload/nettest",
+                    "size": 67024
+                },
+                {
                     "path": "payload/sd8688.bin",
                     "size": 259172
                 },
@@ -1390,11 +1406,11 @@
                 },
                 {
                     "path": "payload/sta-boot.sh",
-                    "size": 4507
+                    "size": 5113
                 },
                 {
                     "path": "payload/sta-install.sh",
-                    "size": 20270
+                    "size": 20352
                 },
                 {
                     "path": "payload/sta-mode.sh",
