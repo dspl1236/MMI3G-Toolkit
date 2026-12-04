@@ -76,7 +76,8 @@ initialization at boot time.
 ## Mechanism 3: GEM screens
 
 The Green Engineering Menu is a built-in HMI debug menu the MMI draws
-when you hold CAR+BACK (or CAR+SETUP on older models). It renders
+when you hold CAR + BACK (3G+ in the A6/A7/A8), CAR + MENU (3G+ in the
+A4/A5/Q5) or CAR + SETUP (3G High, RNS-850). It renders
 XML-defined screens (`.esd` files) with Java-backed data-binding.
 
 **When to use:** anything that wants a UI visible on the MMI screen

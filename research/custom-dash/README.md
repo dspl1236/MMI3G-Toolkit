@@ -3,14 +3,14 @@
 ## Overview
 
 This is a replacement `AppDevelopment.jar` that transforms the GEM button
-combo (CAR+BACK) into a live digital dashboard with gauges for RPM, boost,
+combo (CAR + BACK on the A6/A7/A8; CAR + MENU on the A4/A5/Q5 3G+) into a live digital dashboard with gauges for RPM, boost,
 coolant, and other CAN bus data. The original GEM remains accessible via
 the top-left soft key.
 
 ## Architecture
 
 ```
-CAR + BACK (hold 5 sec)
+CAR + BACK or CAR + MENU (hold 5 sec)
     │
     ▼
 ┌──────────────────────────────────────────┐

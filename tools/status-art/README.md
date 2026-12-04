@@ -21,8 +21,8 @@ units, or if `mmi_splash` does not start within 2 s, `run.sh` falls back to
   creeps through that module's share. A module can write its own line under
   the same share: `echo "${FORGE_MOD_RANGE} <what it is doing>" > "$FORGE_PROGRESS"`
   (wifi-sta does). A module can also leave one line in `$FORGE_NOTE`, which
-  replaces "N steps done" on the DONE screen (gem-activator: "GEM on: restart
-  the MMI, then CAR + BACK"; about 40 characters fit).
+  replaces "N steps done" on the DONE screen (gem-activator: "GEM: restart,
+  then CAR+BACK/MENU/SETUP"; about 40 characters fit).
 - At exit, `finish()` writes the done-flag. It is empty for DONE, or `FAIL` if
   `run.sh` stopped early or a module whose `module.json` sets
   `"exit_code_reports_failure": true` exited non-zero. Other modules' non-zero

@@ -3,14 +3,15 @@
  * Drop-in replacement for AppDevelopment.jar
  *
  * Instead of the Green Engineering Menu tree, this activator
- * renders a live gauges dashboard when CAR+BACK is pressed.
+ * renders a live gauges dashboard when the GEM combo is pressed
+ * (CAR+BACK on the A6/A7/A8, CAR+MENU on the A4/A5/Q5 3G+).
  * The top-left soft key opens the original GEM screen tree.
  *
  * INSTALLATION:
  *   1. Backup /mnt/efs-system/lsd/AppDevelopment.jar
  *   2. Copy this compiled JAR as AppDevelopment.jar
  *   3. Reboot MMI
- *   4. CAR+BACK now opens the digital dash
+ *   4. The GEM combo now opens the digital dash
  *   5. Top-left soft key → original GEM
  *
  * COMPILATION:
@@ -34,7 +35,7 @@
  *     │     ├── Gauge widgets: boost, RPM, coolant, voltage
  *     │     └── Status bar: GPS, USB, network
  *     └── DashSMM (state machine)
- *           └── Registers with HMI framework for CAR+BACK combo
+ *           └── Registers with HMI framework for the GEM combo
  *
  * When the user presses the GEM soft key, DashRenderer delegates
  * to the original GEM ScreenRenderer which loads the ESD screen

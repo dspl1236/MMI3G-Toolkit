@@ -13,7 +13,9 @@ Everything that needs to be verified on the live 2013 C7 A6 3.0T
 - [ ] Check `/var/` on SD card for output logs
 
 ### 1.2 GEM (Green Engineering Menu) Access
-- [ ] Hold CAR + SETUP simultaneously for 3+ seconds
+- [ ] Hold the GEM combination for about 5 seconds: CAR + BACK (3G+ in the
+      A6/A7/A8), CAR + MENU (3G+ in the A4/A5/Q5, B8.5) or CAR + SETUP
+      (3G High, RNS-850)
 - [ ] Verify GEM appears (engineering menu)
 - [ ] If not: enable via VCDS adaptation 5F channel 6
   - OR use gem-activator module via copie_scr.sh

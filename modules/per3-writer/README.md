@@ -32,7 +32,8 @@ Shell script → write request file → per3-writer bundle → DSI → IOC
 # Enable GEM — adaptation 5F channel 6 = 1
 per3_write.sh int <GEM_ADDRESS> 1
 
-# After reboot: CAR + BACK/SETUP opens GEM
+# After reboot: CAR + BACK (A6/A7/A8), CAR + MENU (A4/A5/Q5 3G+)
+# or CAR + SETUP (3G, RNS-850) opens GEM
 ```
 Note: The exact DSI address for the GEM flag needs to be
 determined by live testing (dump before/after VCDS change).

@@ -58,8 +58,9 @@ make clear which fault memory it reads. The GEM screen file is the same.
 
 ## Access
 
-1. Open the GEM: hold **CAR + BACK** (MMI 3G+) or **CAR + SETUP**
-   (MMI 3G High, RNS-850) for about 5 seconds.
+1. Open the GEM: hold **CAR + BACK** (3G+ in the A6/A7/A8), **CAR + MENU**
+   (3G+ in the A4/A5/Q5) or **CAR + SETUP** (3G High, RNS-850) for about
+   5 seconds.
 2. Go to **Toolkit → DTC_Overview**.
 
 ## GEM keys
