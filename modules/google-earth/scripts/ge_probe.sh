@@ -13,7 +13,8 @@
 # Requirements:
 #   - Active internet connection (USB ethernet + LTE router)
 #   - MMI3G+ with firmware K0900 or newer
-#   - GEM enabled (CAR + BACK)
+#   - GEM enabled (CAR + BACK on A6/A7/A8, CAR + MENU on A4/A5/Q5 3G+,
+#     CAR + SETUP on 3G)
 #
 # Based on research from:
 #   - Binary analysis of gemmi_final + libembeddedearth.so

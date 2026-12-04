@@ -150,7 +150,7 @@
                 },
                 {
                     "path": "scripts/scanner_install.sh",
-                    "size": 5975
+                    "size": 6045
                 }
             ]
         },
@@ -587,7 +587,7 @@
                 },
                 {
                     "path": "scripts/ge_probe.sh",
-                    "size": 13021
+                    "size": 13086
                 },
                 {
                     "path": "scripts/ge_restore.sh",
@@ -817,11 +817,11 @@
                 },
                 {
                     "path": "scripts/coding_dump.sh",
-                    "size": 7827
+                    "size": 7892
                 },
                 {
                     "path": "scripts/coding_install.sh",
-                    "size": 4602
+                    "size": 4656
                 }
             ]
         },
@@ -888,7 +888,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 2612
+                    "size": 2661
                 },
                 {
                     "path": "engdefs/ToolkitDTC.esd",
@@ -1100,7 +1100,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 2926
+                    "size": 2989
                 },
                 {
                     "path": "module.json",
