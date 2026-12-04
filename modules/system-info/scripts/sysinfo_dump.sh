@@ -708,11 +708,22 @@ run_bounded "${MMI_CMD_BUDGET}" pidin -F "%H %p %N %a" > "${OUTDIR}/pidin_full.t
 echo "  Full pidin saved"
 run_bounded "${MMI_CMD_BUDGET}" pidin mem > "${OUTDIR}/pidin_mem.txt" 2>/dev/null
 echo "  Memory map saved"
-# `pidin fd` walks every process's fd table and hangs/destabilises some
-# units — the exact point issues #12/#13 stalled. Time-bounded so a hang
-# only loses this one dump instead of wedging the whole run.
-run_bounded "${MMI_CMD_BUDGET}" pidin fd > "${OUTDIR}/pidin_fd.txt" 2>/dev/null
-echo "  File descriptors saved"
+# `pidin fd` walks every process's fd table and can wedge a unit into an
+# UNINTERRUPTIBLE kernel wait (D state) that the time-bound CANNOT kill —
+# `kill -9` does not reap a process blocked in a driver, so `wait` never
+# returns and the whole run hangs here. Confirmed on a real MMI 3G+
+# (K0942): run_bounded did NOT recover, the run stalled on this command and
+# never reached sections 19-21 (only pidin_fd.txt partial got written).
+# Bounding is not enough, so this dump is now OPT-IN: it runs only if an
+# empty file named 'sysinfo-fd-dump' is present on the card root.
+if [ -f "${SDPATH}/sysinfo-fd-dump" ]; then
+    run_bounded "${MMI_CMD_BUDGET}" pidin fd > "${OUTDIR}/pidin_fd.txt" 2>/dev/null
+    echo "  File descriptors saved (opt-in via sysinfo-fd-dump)"
+else
+    echo "  File-descriptor dump SKIPPED by default — 'pidin fd' can hang some"
+    echo "  units in an unkillable state and stall the whole run. To include it,"
+    echo "  put an empty file named 'sysinfo-fd-dump' on the card root and re-run."
+fi
 
 # ============================================================
 # 19. FULL SYSLOG
