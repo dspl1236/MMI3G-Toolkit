@@ -296,6 +296,54 @@ class CompressorTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_a_reference_without_trailer_gives_one_without(self):
+        # Harman's 3G+ images (K0942, MU9498) end right after the 0x0000 end
+        # marker, no data-checksum trailer (issue #62): an unchanged repack
+        # with --reference must give exactly that back.
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            dec = tmp / 'dec.ifs'
+            dec.write_bytes(ifs.IfsImage(make_image()[0]).build())
+            with_trailer = tmp / 'basic.ifs'
+            subprocess.run([sys.executable, str(TOOLS / 'repack_ifs.py'), str(dec),
+                            str(with_trailer)], check=True, capture_output=True)
+            # the same image the 3G+ way: cut after the end marker, redo the header
+            d = bytearray(with_trailer.read_bytes())
+            ss = ifs.u32(d, ifs.SH_STARTUP_SIZE)
+            end, _ = verify_ifs.chunk_stream_end(d, ss, len(d))
+            plus = d[:end]
+            ifs.w32(plus, ifs.SH_STORED_SIZE, len(plus))
+            ifs.fix_startup_checksum(plus)
+            ref = tmp / 'plus.ifs'
+            ref.write_bytes(plus)
+            out = tmp / 'out.ifs'
+            res = subprocess.run([sys.executable, str(TOOLS / 'repack_ifs.py'), str(dec),
+                                  str(out), '--reference', str(ref)],
+                                 capture_output=True, text=True)
+            self.assertIn('byte-identical', res.stdout, res.stdout + res.stderr)
+            self.assertEqual(out.read_bytes(), bytes(plus))
+            self.assertFalse(verify_ifs.has_trailer(plus))
+            self.assertTrue(verify_ifs.has_trailer(d))
+
+            def check(image, reference=None):
+                r = verify_ifs.Report('compressed')
+                verify_ifs.verify_compressed(image, r, reference)
+                return r
+            self.assertEqual(check(plus, plus).errors, 0)          # 3G+ as it comes
+            self.assertEqual(check(plus).errors, 0)                # warns: no reference
+            self.assertEqual(check(plus).warnings, 1)
+            self.assertEqual(check(plus, d).errors, 1)             # 3G Basic/High needs one
+            r = check(d, plus)                                     # extra trailer: warn only
+            self.assertEqual((r.errors, r.warnings), (0, 1))
+            res = subprocess.run([sys.executable, str(TOOLS / 'verify_ifs.py'), str(out),
+                                  '--reference', str(ref)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout)
+            res = subprocess.run([sys.executable, str(TOOLS / 'verify_ifs.py'), str(out),
+                                  '--reference', str(with_trailer)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 1, res.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 @unittest.skipUnless(os.environ.get('MMI3G_TEST_IFS'), 'set MMI3G_TEST_IFS to a real ifs-root.ifs')
 class RealImageRoundTrip(unittest.TestCase):

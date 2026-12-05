@@ -19,12 +19,15 @@ encoder. In --reference mode, repacking an unchanged image gives the
 original compressed IFS back byte for byte. In fixed-chunk mode the
 imagefs content is identical but the container is slightly larger (~3%).
 
-Like mkifs, it ends the chunk stream with a 4-byte data-checksum trailer
-and redoes the startup checksum; the IPL checks both before it boots the
-image (a mismatch is the "DATA CHECKSUM ERROR" / no valid IFS case).
+It redoes the startup checksum and, like mkifs, ends the chunk stream with
+a 4-byte data-checksum trailer; the 3G Basic / High IPL checks both before
+it boots the image (a mismatch is the "DATA CHECKSUM ERROR" / no valid IFS
+case). Harman's 3G+ images (K0942, MU9498) have no trailer: in --reference
+mode the output ends the way the reference does.
 
 Check the result before flashing:
-    python3 tools/verify_ifs.py repacked.ifs --decompressed modified_decompressed.ifs
+    python3 tools/verify_ifs.py repacked.ifs --decompressed modified_decompressed.ifs \\
+        --reference original.ifs
 
 After repacking, update the CRCs with:
     python3 tools/mu_crc_patcher.py --metainfo metainfo2.txt \\

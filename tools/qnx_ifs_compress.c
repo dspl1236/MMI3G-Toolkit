@@ -64,8 +64,34 @@ static uint32_t sum32(const uint8_t *p, size_t len) {
     return total;
 }
 
-/* Pad + data trailer, stored_size, startup checksum. See the call site. */
-static int finish_container(const char *path, uint32_t startup_size) {
+/*
+ * Does this compressed IFS end with a data-checksum trailer after its chunk
+ * stream? Harman's images come two ways:
+ *   - 3G Basic / High (and older RNS-850 / Touareg builds): zero padding to
+ *     4 bytes + a uint32 trailer, so the sum of [startup_size, stored_size)
+ *     is 0; their IPL refuses the image without it (issue #25).
+ *   - 3G+ K0942 / MU9498 and later RNS-850 builds: the file ends right after
+ *     the 0x0000 end marker, no trailer, any data sum (issue #62).
+ * Returns 1 (trailer), 0 (none) or -1 (unreadable stream).
+ */
+static int reference_has_trailer(FILE *f, uint32_t startup_size) {
+    if (fseek(f, 0, SEEK_END) != 0) return -1;
+    long len = ftell(f);
+    long p = startup_size;
+    uint8_t hdr[2];
+    for (;;) {
+        if (fseek(f, p, SEEK_SET) != 0 || fread(hdr, 1, 2, f) != 2) return -1;
+        unsigned n = (hdr[0] << 8) | hdr[1];
+        p += 2;
+        if (n == 0) break;
+        p += n;
+        if (p > len) return -1;
+    }
+    return len - p >= 4;
+}
+
+/* Pad + data trailer (if wanted), stored_size, startup checksum. See the call site. */
+static int finish_container(const char *path, uint32_t startup_size, int with_trailer) {
     FILE *f = fopen(path, "rb");
     if (!f) { perror("reopen output"); return -1; }
     fseek(f, 0, SEEK_END);
@@ -79,10 +105,12 @@ static int finish_container(const char *path, uint32_t startup_size) {
         fprintf(stderr, "odd startup_size 0x%x\n", startup_size);
         free(buf); return -1;
     }
-    len = (len + 3) & ~(size_t)3;                 /* zero pad (calloc) */
-    uint32_t trailer = (uint32_t)0 - sum32(buf + startup_size, len - startup_size);
-    memcpy(buf + len, &trailer, 4);
-    len += 4;
+    if (with_trailer) {
+        len = (len + 3) & ~(size_t)3;             /* zero pad (calloc) */
+        uint32_t trailer = (uint32_t)0 - sum32(buf + startup_size, len - startup_size);
+        memcpy(buf + len, &trailer, 4);
+        len += 4;
+    }
 
     struct startup_header *sh = (struct startup_header *)buf;
     sh->stored_size = (uint32_t)len;
@@ -313,6 +341,7 @@ int main(int argc, char *argv[])
     /* Compress the imagefs payload */
     const uint8_t *payload = decomp_data + startup_size;
     int rc;
+    int with_trailer = 1;   /* no reference: mkifs's way; the 3G Basic/High IPL needs it */
 
     if (ref_path) {
         FILE *ref = fopen(ref_path, "rb");
@@ -321,7 +350,13 @@ int main(int argc, char *argv[])
         if (fread(&ref_sh, sizeof(ref_sh), 1, ref) != 1) {
             fprintf(stderr, "read ref header failed\n"); return 1;
         }
-        fprintf(stderr, "reference: startup=%u\n", ref_sh.startup_size);
+        with_trailer = reference_has_trailer(ref, ref_sh.startup_size);
+        if (with_trailer < 0) {
+            fprintf(stderr, "reference: cannot walk its chunk stream\n"); return 1;
+        }
+        fprintf(stderr, "reference: startup=%u, %s\n", ref_sh.startup_size,
+                with_trailer ? "data-checksum trailer (3G Basic/High style)"
+                             : "no trailer (3G+ style), output gets none either");
         rc = compress_with_reference(payload, imagefs_size, ref, ref_sh.startup_size,
                                      out, startup_size);
         fclose(ref);
@@ -338,17 +373,19 @@ int main(int argc, char *argv[])
     fclose(out);
 
     /*
-     * Finish the container the way Harman's mkifs does; the IPL refuses to
-     * boot the image otherwise ("DATA CHECKSUM ERROR" / "No valid IFS"):
-     *   1. zero-pad the chunk stream (after its 0x0000 end marker) to 4 bytes
-     *      and append a uint32 trailer so that the uint32 sum of
-     *      [startup_size, stored_size) is 0
-     *   2. stored_size = whole file, including that trailer
+     * Finish the container the way Harman's mkifs does:
+     *   1. with a trailer (no reference, or a 3G Basic/High reference): zero-pad
+     *      the chunk stream (after its 0x0000 end marker) to 4 bytes and append
+     *      a uint32 trailer so that the uint32 sum of [startup_size, stored_size)
+     *      is 0; that IPL refuses the image otherwise ("DATA CHECKSUM ERROR" /
+     *      "No valid IFS", issue #25). A 3G+ reference has no trailer, so the
+     *      output gets none either (issue #62).
+     *   2. stored_size = whole file
      *   3. redo the startup checksum (last word of the startup section): it
      *      covers the startup_header, whose stored_size/flags1/imagefs_size
      *      just changed
      */
-    if (finish_container(out_path, startup_size) != 0) return 1;
+    if (finish_container(out_path, startup_size, with_trailer) != 0) return 1;
 
     FILE *chk = fopen(out_path, "rb");
     fseek(chk, 0, SEEK_END);

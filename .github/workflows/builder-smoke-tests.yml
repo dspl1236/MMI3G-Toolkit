@@ -37,3 +37,9 @@ jobs:
           MMI_TEST_SHELL="$(command -v mksh)" python -m unittest tests.test_system_info_robustness -v
           # the platform.sh stand-ins (with and without sed) under mksh as well
           python -m unittest tests.test_unit_tools -v
+
+      # The IFS compressor is C + liblzo2; without the headers its tests skip.
+      - name: Run IFS compressor tests
+        run: |
+          sudo apt-get install -y liblzo2-dev
+          python -m unittest tests.test_ifs_roundtrip -v
