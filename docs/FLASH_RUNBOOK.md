@@ -152,18 +152,22 @@ python3 tools/repack_ifs.py \
     --reference "$ORIGINAL_IFS"
 ```
 
-The output `ifs-root.ifs` is the flashable compressed image. Like mkifs,
-the compressor ends it with a data checksum and redoes the startup
-checksum; the IPL checks both before it starts the IFS.
+The output `ifs-root.ifs` is the flashable compressed image. The
+compressor redoes the startup checksum and ends the image the way the
+original does: 3G Basic and High images end with a data-checksum trailer
+that their IPL checks, while 3G+ images (K0942, MU9498) have none.
 
 ### Check it before you flash
 
 ```bash
 python3 tools/verify_ifs.py "$WORKDIR/ifs-root.ifs" \
-    --decompressed "$WORKDIR/ifs_patched.ifs"
+    --decompressed "$WORKDIR/ifs_patched.ifs" \
+    --reference "$ORIGINAL_IFS"
 ```
 
-It runs the IPL's checks (startup checksum, data checksum, stored size)
+It runs the IPL's checks (startup checksum, stored size, and the data
+checksum when the image has a trailer; with `--reference`, it also checks
+that the image ends the way the original does)
 and the layout checks the kernel relies on (imagefs checksum, every file
 on its page, every executable linked for where it sits). Flash only on
 `RESULT: PASS`. Self-test: repacking the unchanged image with

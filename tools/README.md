@@ -182,6 +182,20 @@ that is byte-for-byte identical when the content hasn't changed.
 Without `--reference`, the tool splits the imagefs payload into
 61,440-byte chunks (adjustable with `--chunk-size`).
 
+Harman's images end in one of two ways, and `--reference` copies
+whichever the original uses:
+
+| Images | After the LZO end marker |
+|---|---|
+| 3G Basic, 3G High (MU9304, MU9308), older RNS-850 / Touareg | zero padding to 4 bytes + a 4-byte data-checksum trailer (the data sums to 0). Their IPL refuses an image without it. |
+| 3G+ K0942 (MU9411), MU9498, later RNS-850 | nothing: the file ends at the end marker. |
+
+Without `--reference` the output always gets the trailer, the way mkifs
+writes it. So use `--reference` with your unit's own original image,
+and check the result with `verify_ifs.py --reference original.ifs`:
+it fails an image without a trailer when the original has one, and
+warns about the opposite case.
+
 After repacking, update the firmware manifest CRCs:
 
 ```

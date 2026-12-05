@@ -10,10 +10,13 @@ every check passed; 1 means at least one ERROR.
 Compressed image (what the IPL checks before it starts the IFS):
   * startup signature, and the startup checksum: uint32 sum of
     [0, startup_size) == 0
-  * stored_size == file length, a multiple of 4
-  * data checksum: uint32 sum of [startup_size, stored_size) == 0
-    (the chunk stream, its end marker, padding and the 4-byte trailer)
+  * stored_size == file length
   * the LZO chunk stream ends inside stored_size
+  * if the image ends with a data-checksum trailer (3G Basic / High, and
+    what mkifs writes): stored_size is a multiple of 4 and the uint32 sum
+    of [startup_size, stored_size) == 0. Harman's 3G+ images (K0942,
+    MU9498) have no trailer; with --reference the new image must end the
+    way the original does
 
 Decompressed image (what startup / procnto rely on):
   * startup checksum, imagefs checksum (sum of the imagefs == 0)
@@ -27,6 +30,7 @@ Decompressed image (what startup / procnto rely on):
 Usage:
     python3 tools/verify_ifs.py new_ifs-root.ifs
     python3 tools/verify_ifs.py new_ifs-root.ifs --decompressed new_decomp.ifs
+    python3 tools/verify_ifs.py new_ifs-root.ifs --reference original_ifs-root.ifs
     python3 tools/verify_ifs.py new_decomp.ifs
 """
 import argparse
@@ -72,36 +76,76 @@ def startup_info(d, r):
     return ss
 
 
-def verify_compressed(d, r):
+def chunk_stream_end(d, ss, end):
+    """(offset just past the 0x0000 end marker, chunk count); offset None if
+    the stream runs past end."""
+    p, chunks = ss, 0
+    while p + 2 <= end:
+        n = (d[p] << 8) | d[p + 1]
+        p += 2
+        if n == 0:
+            return p, chunks
+        p += n
+        chunks += 1
+    return None, chunks
+
+
+def has_trailer(d):
+    """True if a compressed IFS ends with a data-checksum trailer.
+
+    Harman's images come two ways: 3G Basic / High pad the chunk stream to 4
+    bytes and add a uint32 trailer so the data sums to 0 (their IPL checks it,
+    issue #25); 3G+ K0942 / MU9498 end right after the end marker (issue #62).
+    """
+    ss, stored = ifs.u32(d, ifs.SH_STARTUP_SIZE), ifs.u32(d, ifs.SH_STORED_SIZE)
+    end = min(stored, len(d))
+    p, _ = chunk_stream_end(d, ss, end)
+    return p is not None and end - p >= 4
+
+
+def verify_compressed(d, r, reference=None):
     ss = startup_info(d, r)
     if ss is None:
         return
     stored = ifs.u32(d, ifs.SH_STORED_SIZE)
     r.check(stored == len(d), f'stored_size == file length ({stored:,})',
             f'stored_size {stored:,} != file length {len(d):,}')
-    if not r.check(stored % 4 == 0, 'stored_size is a multiple of 4',
-                   f'stored_size {stored} is not a multiple of 4 (the IPL sums words)'):
-        return
     end = min(stored, len(d))
-    r.check(ifs.sum32(d, ss, end - ss) == 0, 'data checksum (chunk stream + trailer)',
-            'data checksum is wrong: the 4-byte trailer after the chunk stream is '
-            'missing or stale (the IPL reports "DATA CHECKSUM ERROR")')
-    p, chunks = ss, 0
-    while p + 2 <= end:
-        n = (d[p] << 8) | d[p + 1]
-        p += 2
-        if n == 0:
-            break
-        p += n
-        chunks += 1
-    else:
+    p, chunks = chunk_stream_end(d, ss, end)
+    if p is None:
         r.err('LZO chunk stream runs past stored_size')
         return
-    r.check(p <= end, f'chunk stream: {chunks} chunks, ends at 0x{p:x}',
-            'LZO chunk stream runs past stored_size')
+    r.ok(f'chunk stream: {chunks} chunks, ends at 0x{p:x}')
     tail = end - p
-    if tail not in range(4, 8):
-        r.warn(f'{tail} bytes between the end marker and stored_size (mkifs: pad to 4 + 4-byte trailer)')
+    trailer = tail >= 4
+    if trailer:
+        if r.check(stored % 4 == 0, 'stored_size is a multiple of 4',
+                   f'stored_size {stored} is not a multiple of 4 (the IPL sums words)'):
+            r.check(ifs.sum32(d, ss, end - ss) == 0, 'data checksum (chunk stream + trailer)',
+                    'data checksum is wrong: the 4-byte trailer after the chunk stream is '
+                    'stale (the IPL reports "DATA CHECKSUM ERROR")')
+        if tail > 7:
+            r.warn(f'{tail} bytes between the end marker and stored_size '
+                   '(mkifs: pad to 4 + 4-byte trailer)')
+    else:
+        print('  info  no data-checksum trailer: the file ends at the end marker, '
+              "like Harman's own 3G+ images (K0942, MU9498)")
+        if tail:
+            r.warn(f'{tail} stray bytes after the end marker')
+    if reference is not None:
+        ref_trailer = has_trailer(reference)
+        if ref_trailer and not trailer:
+            r.err('the original ends with a data-checksum trailer and this image has none: '
+                  'its IPL (3G Basic/High) refuses it ("DATA CHECKSUM ERROR"); '
+                  'repack with --reference ORIGINAL')
+        elif trailer and not ref_trailer:
+            r.warn('this image has a data-checksum trailer and the original (3G+) has none; '
+                   'repack with --reference ORIGINAL to end it the same way')
+        else:
+            r.ok('ends like the original (' + ('with' if trailer else 'no') + ' trailer)')
+    elif not trailer:
+        r.warn('without a trailer only a 3G+ unit takes this image; a 3G Basic/High IPL '
+               'refuses it. Pass --reference ORIGINAL to check against your own image')
     print(f"  info  imagefs_size {ifs.u32(d, ifs.SH_IMAGEFS_SIZE):,} once decompressed")
 
 
@@ -171,7 +215,14 @@ def main():
     p.add_argument('image', help='Compressed or decompressed IFS')
     p.add_argument('--decompressed', metavar='DECOMP',
                    help='The decompressed image it was made from, checked too')
+    p.add_argument('--reference', metavar='ORIG',
+                   help="The unit's original compressed ifs-root.ifs: the new image "
+                        'must end the way it does (data-checksum trailer or not)')
     args = p.parse_args()
+    reference = None
+    if args.reference:
+        with open(args.reference, 'rb') as f:
+            reference = f.read()
 
     total = 0
     paths = [args.image] + ([args.decompressed] if args.decompressed else [])
@@ -183,7 +234,7 @@ def main():
         compressed = len(d) > 7 and (d[ifs.SH_FLAGS1] & ifs.FLAGS1_COMPRESS_MASK) and \
             d[ifs.u32(d, ifs.SH_STARTUP_SIZE):][:7] != ifs.IMAGE_SIG
         if compressed:
-            verify_compressed(d, r)
+            verify_compressed(d, r, reference)
             sizes['compressed'] = ifs.u32(d, ifs.SH_IMAGEFS_SIZE)
         else:
             img = verify_decompressed(d, r)
