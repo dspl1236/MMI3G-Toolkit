@@ -4,7 +4,7 @@ The tool list was probed on a real MMI 3G+ (Audi A6, K0942_3) on 2026-11-27:
 most POSIX tools are absent (no awk, head, tail, cut, tr, find, xargs, wc...).
 core/platform.sh supplies stand-ins for some of them, so a script may use those
 only if it sources platform.sh. The stand-ins themselves are run here with
-nothing but the unit's tools on PATH, under bash and dash."""
+nothing but the unit's tools on PATH, under bash, dash and (when installed) mksh."""
 from pathlib import Path
 import re
 import shutil
@@ -19,6 +19,9 @@ PLATFORM_SH = REPO_ROOT / 'core' / 'platform.sh'
 # On the A6's PATH (/proc/boot:/bin:/sbin:/usr/sbin:/usr/bin:/j9/bin), 2026-11-27.
 UNIT_HAS = set('''sed grep cat ls cp mv rm mkdir cksum df netstat ifconfig pidin sloginfo
     ping date uname use slay mount umount route touch chmod ln sleep'''.split())
+# MMI 3G Basic, variant 9302 (A6 C6 2011, issue #59): of the text tools only
+# grep; sed is absent too, so the stand-ins must work without it.
+BASIC_9302_HAS = UNIT_HAS - {'sed'}
 # Probed and absent.
 UNIT_LACKS = set('''awk head tail cut tr sort uniq wc xargs find od hexdump md5 strings dd tee
     basename dirname expr printf env which stat seq diff gzip tar readlink'''.split())
@@ -149,7 +152,7 @@ chk cut-c12 "$(echo 'A1B2' | cut -c1-2)" "A1"
 chk cut-c34 "$(echo 'A1B2' | cut -c3-4)" "B2"
 chk tr-range "$(echo 'DEADBEEF' | tr 'A-F' 'a-f')" "deadbeef"
 chk tr-d-space "$(echo '0a 1b 2c' | tr -d ' ')" "0a1b2c"
-CR="$(echo x | sed 's/x/\r/')"
+CR="$(printf '\r')"
 chk tr-d-cr "$(echo "GET${CR}" | tr -d '\r')" "GET"
 chk dirname "$(dirname /fs/sd0/run.sh)" "/fs/sd0"
 chk dirname-top "$(dirname /run.sh)" "/"
@@ -169,6 +172,22 @@ chk find-xdev "$(find "$T/fd" -xdev -type f)" "$T/fd/a.txt"
 chk find-xdev-dir "$(find "$T/fd" -xdev -type d | wc -l)" "2"
 unset -f mount
 chk xargs-basename "$(ls -d "$T/fd/sub" | head -1 | xargs basename)" "sub"
+chk head-backslash "$(printf 'a\\nb\nc\n' | head -1)" 'a\nb'
+chk head-more "$(head -9 "$T/t.txt" | wc -l)" "5"
+chk tail-more "$(tail -9 "$T/t.txt" | head -1)" "l1 a:b:c"
+chk tail-nonl "$(printf 'x\ny' | tail -1)" "y"
+chk cut-c3- "$(echo 'A1B2' | cut -c3-)" "B2"
+chk cut-star "$(echo 'a*b:c' | cut -d: -f1)" "a*b"
+chk tr-upper "$(echo 'k0942_3' | tr 'a-z' 'A-Z')" "K0942_3"
+chk tr-d-tab "$(printf 'a\tb\n' | tr -d '\t')" "ab"
+chk tr-d-digits "$(echo 'ab12cd' | tr -d '0-9')" "abcd"
+ln -s "$T/t.txt" "$T/link"
+chk readlink "$(readlink "$T/link")" "$T/t.txt"
+chk readlink-plain "$(readlink "$T/t.txt")" "$T/t.txt"
+chk slog-train "$(printf 'x 5 10000 0 pid 1: other\nx 5 10000 0 pid 86047: +++ Train BBT_EU_P0029_D1\nx +++ Train SECOND\n' | _mmi_slog_train)" "BBT_EU_P0029_D1"
+chk slog-none "$(echo 'nothing here' | _mmi_slog_train)" ""
+printf 'name = MainUnit\nversion = 0109\nversion = 9999\n' > "$T/mu.txt"
+chk mu-version "$(_mmi_mu_version "$T/mu.txt")" "0109"
 echo "RESULT pass=$P fail=$F"
 '''
 
@@ -176,16 +195,17 @@ echo "RESULT pass=$P fail=$F"
 class PlatformStandIns(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.shells = [s for s in (shutil.which('bash'), shutil.which('dash')) if s]
+        # mksh (pdksh family, like the unit's ksh) when installed; CI installs it
+        cls.shells = [s for s in (shutil.which('bash'), shutil.which('dash'), shutil.which('mksh')) if s]
         if not cls.shells or shutil.which('sed') is None:
             raise unittest.SkipTest('needs a POSIX shell and sed')
 
-    def run_cases(self, shell):
+    def run_cases(self, shell, tools=UNIT_HAS):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             bindir = tmp / 'bin'
             bindir.mkdir()
-            for tool in UNIT_HAS:
+            for tool in tools:
                 real = shutil.which(tool)
                 if real:
                     (bindir / tool).symlink_to(real)
@@ -203,6 +223,16 @@ class PlatformStandIns(unittest.TestCase):
                 out = self.run_cases(shell)
                 want = len(re.findall(r'^chk ', SHIM_CASES, re.M))
                 self.assertIn(f'RESULT pass={want} fail=0', out, out)
+
+    def test_the_stand_ins_work_without_sed(self):
+        # A 3G Basic 9302 has no sed (issue #59): the plain-shell versions
+        # must print the same as the sed versions and the real tools.
+        for shell in self.shells:
+            with self.subTest(shell=Path(shell).name):
+                out = self.run_cases(shell, BASIC_9302_HAS)
+                want = len(re.findall(r'^chk ', SHIM_CASES, re.M))
+                self.assertIn(f'RESULT pass={want} fail=0', out, out)
+                self.assertNotIn('sed:', out)
 
 
 if __name__ == '__main__':

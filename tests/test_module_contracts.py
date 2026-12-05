@@ -42,6 +42,21 @@ class ModuleContractTests(unittest.TestCase):
                 self.assertIn(meta['status'], {'alpha', 'beta', 'deprecated', 'design', 'planned', 'ready', 'tested'})
                 self.assertTrue(set(meta['compatible']).issubset(self.builder.SUPPORTED_PLATFORMS))
 
+    def test_a_screen_under_the_toolkit_page_requires_gem_activator(self):
+        # The Toolkit page comes from gem-activator's ToolkitMain.esd: a module
+        # whose screens hang under it shows nothing without it (issue #59).
+        for mod in sorted((REPO_ROOT / 'modules').iterdir()):
+            if not (mod / 'module.json').is_file() or mod.name == 'gem-activator':
+                continue
+            parents = set()
+            for esd in mod.glob('engdefs/*.esd'):
+                text = esd.read_text(encoding='utf-8', errors='replace')
+                parents.update(re.findall(r'^screen\t\S+\t(Toolkit\S*)', text, re.M))
+            if parents:
+                meta = json.loads((mod / 'module.json').read_text(encoding='utf-8'))
+                with self.subTest(module=mod.name):
+                    self.assertEqual(meta.get('prereq'), 'gem-activator', sorted(parents))
+
     def test_prerequisite_graph_resolves_for_every_real_module(self):
         for name, meta in self.modules.items():
             with self.subTest(module=name):

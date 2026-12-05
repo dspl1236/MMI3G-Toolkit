@@ -3,6 +3,7 @@
     "version": "1.0.0",
     "description": "Live vehicle telemetry dashboard - battery voltage, GPS status, system info with data logging to SD card",
     "author": "dspl1236",
+    "prereq": "gem-activator",
     "status": "ready",
     "compatible": ["MMI3G", "MMI3G+", "RNS-850"],
     "script_dir": "/scripts/Gauges",

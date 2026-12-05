@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-04",
+    "generated": "2026-12-05",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -369,11 +369,11 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 1029
+                    "size": 1060
                 },
                 {
                     "path": "scripts/diskinfo.sh",
-                    "size": 2318
+                    "size": 2393
                 },
                 {
                     "path": "scripts/dnscheck.sh",
@@ -381,7 +381,7 @@
                 },
                 {
                     "path": "scripts/fullreport.sh",
-                    "size": 3308
+                    "size": 3383
                 },
                 {
                     "path": "scripts/ifconfig.sh",
@@ -389,11 +389,11 @@
                 },
                 {
                     "path": "scripts/netstatus.sh",
-                    "size": 2417
+                    "size": 2492
                 },
                 {
                     "path": "scripts/proclist.sh",
-                    "size": 2099
+                    "size": 2174
                 },
                 {
                     "path": "scripts/routetable.sh",
@@ -401,11 +401,11 @@
                 },
                 {
                     "path": "scripts/snapshot.sh",
-                    "size": 3429
+                    "size": 3504
                 },
                 {
                     "path": "scripts/syslog.sh",
-                    "size": 2078
+                    "size": 2153
                 }
             ]
         },
