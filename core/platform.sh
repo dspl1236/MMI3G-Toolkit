@@ -8,12 +8,14 @@
 # Provides these variables / functions to the sourcing script:
 #
 #   $MMI_VARIANT      "MMI3G_BASIC" | "MMI3G_HIGH" | "MMI3GP" | "RNS850" | "UNKNOWN"
-#   $MMI_VARIANT_ID   "9304" | "9308" | "9411" | "9436" | "9478" | ""
+#   $MMI_VARIANT_ID   "9302" | "9304" | "9308" | "9411" | "9436" | "9478" | ""
 #   $MMI_TRAIN        the train name string (e.g. "HN+R_EU_AU_K0942_4"), or "n/a"
 #   $MMI_SW_VERSION   main unit software version string, or "n/a"
 #   $MMI_HW_SAMPLE    /etc/hwSample contents, or "n/a"
 #
 # Known variant IDs:
+#     9302  MMI 3G Basic (A6 C6 2011, train BBT_EU_P0029_D1; no HDD, and no
+#           sed/awk/head/tail/cut/tr on the unit: issue #59)
 #     9304  MMI 3G Basic
 #     9308  MMI 3G High
 #     9411  MMI 3G Plus (A4/A5/A6/A7/A8/Q5/Q7 etc)
@@ -53,6 +55,26 @@
 # The stand-ins below cover what the toolkit's scripts use, with the
 # same file arguments the real tools take. tests/test_unit_tools.py
 # checks every on-unit script against this list.
+#
+# An MMI 3G Basic (variant 9302, A6 C6 2011) has even less: of the text
+# tools only grep (issue #59). So head, tail, cut and tr use sed where the
+# unit has it (the versions run on the A6) and plain shell where it does not,
+# and nothing else here needs sed.
+_mmi_sed=""
+command -v sed >/dev/null 2>&1 && _mmi_sed=1
+
+# _mmi_pl LINE: prints LINE as it is. ksh's print -r and printf (bash, dash)
+# leave backslashes alone; echo turns them into escapes in some shells.
+if [ "$(command -v print 2>/dev/null)" = print ]; then
+    _mmi_pl() { print -r -- "$1"; }
+    _mmi_ch() { print -n -- "$1"; }
+elif command -v printf >/dev/null 2>&1; then
+    _mmi_pl() { printf '%s\n' "$1"; }
+    _mmi_ch() { printf "$1"; }
+else
+    _mmi_pl() { echo "$1"; }
+    _mmi_ch() { echo "$1"; }
+fi
 
 # head [-n N | -N] [file...]: sed quits after N lines, so a long pipe stops early
 if ! command -v head >/dev/null 2>&1; then
@@ -65,7 +87,16 @@ if ! command -v head >/dev/null 2>&1; then
             -[0-9]*) _n="${1#-}"; shift ;;
         esac
         [ "$_n" -gt 0 ] 2>/dev/null || return 0
-        sed "${_n}q" "$@"
+        if [ -n "$_mmi_sed" ]; then
+            sed "${_n}q" "$@"
+            return
+        fi
+        cat "$@" | (
+            _i=0
+            while [ "$_i" -lt "$_n" ] && { IFS= read -r _l || [ -n "$_l" ]; }; do
+                _mmi_pl "$_l"; _i=$((_i + 1))
+            done
+        )
     }
 fi
 
@@ -80,7 +111,19 @@ if ! command -v tail >/dev/null 2>&1; then
             -[0-9]*) _n="${1#-}"; shift ;;
         esac
         [ "$_n" -gt 0 ] 2>/dev/null || return 0
-        if [ "$_n" -eq 1 ]; then
+        if [ -z "$_mmi_sed" ]; then
+            # the last N lines in a ring of variables _mmi_t0.._mmi_t(N-1)
+            cat "$@" | (
+                _c=0
+                while IFS= read -r _l || [ -n "$_l" ]; do
+                    eval "_mmi_t$((_c % _n))=\$_l"; _c=$((_c + 1))
+                done
+                _s=0; [ "$_c" -gt "$_n" ] && _s=$((_c - _n))
+                while [ "$_s" -lt "$_c" ]; do
+                    eval "_mmi_pl \"\$_mmi_t$((_s % _n))\""; _s=$((_s + 1))
+                done
+            )
+        elif [ "$_n" -eq 1 ]; then
             sed -n '$p' "$@"
         else
             sed -e ':a' -e '$q' -e 'N' -e "$((_n + 1)),\$D" -e 'ba' "$@"
@@ -167,8 +210,31 @@ if ! command -v awk >/dev/null 2>&1; then
     }
 fi
 
-# cut -d X -f N | -f N- | -c A-B [file...]: sed does the work
+# cut -d X -f N | -f N- | -c A-B [file...]: sed does the work, or plain shell
 if ! command -v cut >/dev/null 2>&1; then
+    # _mmi_cut_c LINE A [B]: characters A to B (to the end without B)
+    _mmi_cut_c() {
+        local _s="$1" _i=1 _o="" _ch
+        while [ "$_i" -lt "$2" ] && [ -n "$_s" ]; do _s="${_s#?}"; _i=$((_i + 1)); done
+        if [ -z "$3" ]; then _mmi_pl "$_s"; return; fi
+        while [ "$_i" -le "$3" ] && [ -n "$_s" ]; do
+            _ch="${_s%"${_s#?}"}"; _o="$_o$_ch"; _s="${_s#?}"; _i=$((_i + 1))
+        done
+        _mmi_pl "$_o"
+    }
+    # _mmi_cut_f LINE DELIM N [rest]: field N (and the rest of the line with rest)
+    _mmi_cut_f() {
+        local _s="$1" _i=1
+        case "$_s" in *"$2"*) ;; *) _mmi_pl "$_s"; return ;; esac
+        while [ "$_i" -lt "$3" ]; do
+            case "$_s" in
+                *"$2"*) _s="${_s#*"$2"}" ;;
+                *) _mmi_pl ""; return ;;
+            esac
+            _i=$((_i + 1))
+        done
+        if [ -n "$4" ]; then _mmi_pl "$_s"; else _mmi_pl "${_s%%"$2"*}"; fi
+    }
     cut() {
         local _d="	" _f="" _c="" _a _b _q _r
         while [ $# -gt 0 ]; do
@@ -186,7 +252,9 @@ if ! command -v cut >/dev/null 2>&1; then
             _a="${_c%%-*}"; _b="${_c#*-}"
             [ "$_c" = "$_a" ] && _b="$_a"
             [ -z "$_a" ] && _a=1
-            if [ -z "$_b" ]; then
+            if [ -z "$_mmi_sed" ]; then
+                cat "$@" | while IFS= read -r _l || [ -n "$_l" ]; do _mmi_cut_c "$_l" "$_a" "$_b"; done
+            elif [ -z "$_b" ]; then
                 sed "s/^.\{$((_a - 1))\}//" "$@"
             else
                 sed -e "s/^.\{$((_a - 1))\}//" -e "s/^\(.\{0,$((_b - _a + 1))\}\).*/\1/" "$@"
@@ -196,6 +264,14 @@ if ! command -v cut >/dev/null 2>&1; then
         case "$_f" in
             ''|*,*) echo "cut: only -f N, -f N- and -c A-B are available on this unit" >&2; return 1 ;;
         esac
+        if [ -z "$_mmi_sed" ]; then
+            case "$_f" in
+                *-) _a="${_f%-}"; _b=rest ;;
+                *)  _a="$_f"; _b="" ;;
+            esac
+            cat "$@" | while IFS= read -r _l || [ -n "$_l" ]; do _mmi_cut_f "$_l" "$_d" "$_a" "$_b"; done
+            return
+        fi
         # the delimiter inside a bracket expression; ']' '^' '\' are not supported
         _q="[$_d]"; _r="[^$_d]"
         case "$_f" in
@@ -209,12 +285,62 @@ fi
 
 # tr -d SET | tr SET1 SET2 (ranges a-z A-Z 0-9 A-F a-f, and \r \n \t)
 if ! command -v tr >/dev/null 2>&1; then
+    # the ranges a-z A-Z a-f A-F 0-9 written out (plain shell)
     _tr_set() {
-        echo "$1" | sed -e 's/a-z/abcdefghijklmnopqrstuvwxyz/g' -e 's/A-Z/ABCDEFGHIJKLMNOPQRSTUVWXYZ/g' \
-            -e 's/a-f/abcdef/g' -e 's/A-F/ABCDEF/g' -e 's/0-9/0123456789/g'
+        local _s="$1" _r _x
+        for _r in a-z A-Z a-f A-F 0-9; do
+            case "$_r" in
+                a-z) _x=abcdefghijklmnopqrstuvwxyz ;;
+                A-Z) _x=ABCDEFGHIJKLMNOPQRSTUVWXYZ ;;
+                a-f) _x=abcdef ;;
+                A-F) _x=ABCDEF ;;
+                0-9) _x=0123456789 ;;
+            esac
+            while :; do
+                case "$_s" in
+                    *"$_r"*) _s="${_s%%"$_r"*}$_x${_s#*"$_r"}" ;;
+                    *) break ;;
+                esac
+            done
+        done
+        _mmi_pl "$_s"
+    }
+    # _mmi_tr_line LINE SET1 SET2 [map]: drops SET1's characters, or with map
+    # turns each into the one at the same place in SET2
+    _mmi_tr_line() {
+        local _s="$1" _o="" _ch _a _b _k
+        while [ -n "$_s" ]; do
+            _ch="${_s%"${_s#?}"}"; _s="${_s#?}"
+            _a="$2"; _b="$3"; _k=""
+            while [ -n "$_a" ]; do
+                if [ "${_a%"${_a#?}"}" = "$_ch" ]; then _k=1; break; fi
+                _a="${_a#?}"; _b="${_b#?}"
+            done
+            if [ -z "$_k" ]; then
+                _o="$_o$_ch"
+            elif [ -n "$4" ]; then
+                _o="$_o${_b%"${_b#?}"}"
+            fi
+        done
+        _mmi_pl "$_o"
     }
     tr() {
         local _s1 _s2 _cr _tab
+        if [ -z "$_mmi_sed" ]; then
+            if [ "$1" = "-d" ]; then
+                case "$2" in
+                    '\r') _s1="$(_mmi_ch '\r')" ;;
+                    '\n') echo "tr: -d '\\n' is not available on this unit" >&2; cat; return 1 ;;
+                    '\t') _s1="$(_mmi_ch '\t')" ;;
+                    *) _s1="$(_tr_set "$2")" ;;
+                esac
+                while IFS= read -r _l || [ -n "$_l" ]; do _mmi_tr_line "$_l" "$_s1" ""; done
+                return
+            fi
+            _s1="$(_tr_set "$1")"; _s2="$(_tr_set "$2")"
+            while IFS= read -r _l || [ -n "$_l" ]; do _mmi_tr_line "$_l" "$_s1" "$_s2" map; done
+            return
+        fi
         _cr="$(echo x | sed 's/x/\r/')"
         _tab="$(echo x | sed 's/x/\t/')"
         if [ "$1" = "-d" ]; then
@@ -282,7 +408,7 @@ $_e
             case "$1" in
                 -maxdepth) _find_max="$2"; shift 2 ;;
                 -xdev) _find_mnts="
-$(mount 2>/dev/null | sed -n 's/^.* on \([^ ]*\) type .*$/\1/p')
+$(mount 2>/dev/null | while read -r _m1 _m2 _m3 _m4; do [ "$_m2" = on ] && _mmi_pl "$_m3"; done)
 "; shift ;;
                 -type) _find_type="$2"; shift 2 ;;
                 -name) _find_name="$2"; shift 2 ;;
@@ -392,7 +518,8 @@ if ! command -v readlink >/dev/null 2>&1; then
             -f) shift
                 # Best effort: resolve symlink via ls -la
                 _target="$1"
-                _link="$(ls -la "$_target" 2>/dev/null | sed -n 's/.* -> //p')"
+                _link="$(ls -la "$_target" 2>/dev/null)"
+                case "$_link" in *' -> '*) _link="${_link##* -> }" ;; *) _link="" ;; esac
                 if [ -n "$_link" ]; then
                     echo "$_link"
                 else
@@ -400,7 +527,8 @@ if ! command -v readlink >/dev/null 2>&1; then
                 fi
                 ;;
             *)  # Simple readlink — just check symlink target
-                _link="$(ls -la "$1" 2>/dev/null | sed -n 's/.* -> //p')"
+                _link="$(ls -la "$1" 2>/dev/null)"
+                case "$_link" in *' -> '*) _link="${_link##* -> }" ;; *) _link="" ;; esac
                 if [ -n "$_link" ]; then
                     echo "$_link"
                 else
@@ -414,9 +542,33 @@ fi
 # ============================================================
 
 # -------- Variant detection (authoritative: /etc/pci-3g_*.cfg) --------
+# Identification reads in plain shell: a 3G Basic 9302 has no sed (issue #59).
+# _mmi_slog_train: the train from sloginfo lines (text after "+++ Train ")
+_mmi_slog_train() {
+    local _l
+    while IFS= read -r _l; do
+        case "$_l" in
+            *'+++ Train '*) _mmi_pl "${_l##*'+++ Train '}"; return 0 ;;
+        esac
+    done
+}
+# _mmi_mu_version FILE: the value of the "version = " line
+_mmi_mu_version() {
+    local _l
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        case "$_l" in
+            'version = '*) _mmi_pl "${_l#'version = '}"; return 0 ;;
+        esac
+    done < "$1"
+}
+
 MMI_VARIANT="UNKNOWN"
 MMI_VARIANT_ID=""
-if [ -f /etc/pci-3g_9304.cfg ]; then
+if [ -f /etc/pci-3g_9302.cfg ]; then
+    # Issue #59: A6 C6 2011, no HDD (navigation on SD card)
+    MMI_VARIANT="MMI3G_BASIC"
+    MMI_VARIANT_ID="9302"
+elif [ -f /etc/pci-3g_9304.cfg ]; then
     MMI_VARIANT="MMI3G_BASIC"
     MMI_VARIANT_ID="9304"
 elif [ -f /etc/pci-3g_9308.cfg ]; then
@@ -437,9 +589,10 @@ else
     # try globbing. New variant IDs can be slotted into the case below.
     for f in /etc/pci-3g_*.cfg; do
         [ -f "$f" ] || continue
-        MMI_VARIANT_ID="$(echo "$f" | sed -n 's,^/etc/pci-3g_\([0-9]*\)\.cfg$,\1,p')"
+        MMI_VARIANT_ID="${f#/etc/pci-3g_}"
+        MMI_VARIANT_ID="${MMI_VARIANT_ID%.cfg}"
         case "$MMI_VARIANT_ID" in
-            9304)           MMI_VARIANT="MMI3G_BASIC" ;;
+            9302|9304)      MMI_VARIANT="MMI3G_BASIC" ;;
             9308)           MMI_VARIANT="MMI3G_HIGH" ;;
             9411|9436|9478) MMI_VARIANT="MMI3GP" ;;
             *)              MMI_VARIANT="UNKNOWN" ;;
@@ -456,7 +609,7 @@ if [ -f /dev/shmem/sw_trainname.txt ]; then
 fi
 # Basic/High fallback — DrGER2's sloginfo method
 if [ "$MMI_TRAIN" = "n/a" ]; then
-    _mmi_t="$(sloginfo -m 10000 -s 5 2>/dev/null | sed -n 's/^.* +++ Train //p' | sed -n 1p)"
+    _mmi_t="$(sloginfo -m 10000 -s 5 2>/dev/null | _mmi_slog_train)"
     [ -n "$_mmi_t" ] && MMI_TRAIN="$_mmi_t"
 fi
 
@@ -472,7 +625,7 @@ fi
 # -------- Other identification sources --------
 MMI_SW_VERSION="n/a"
 if [ -f /etc/version/MainUnit-version.txt ]; then
-    _mmi_v="$(sed -n 's/^version = //p' /etc/version/MainUnit-version.txt 2>/dev/null | head -1)"
+    _mmi_v="$(_mmi_mu_version /etc/version/MainUnit-version.txt 2>/dev/null)"
     [ -n "$_mmi_v" ] && MMI_SW_VERSION="$_mmi_v"
 fi
 
