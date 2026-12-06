@@ -146,7 +146,7 @@ class SystemInfoRobustnessTests(unittest.TestCase):
             if not os.path.isdir(d):
                 continue
             for name in os.listdir(d):
-                if name in ("sed", "awk", "gawk", "mawk", "nawk") or (tools / name).exists():
+                if name in ("sed", "awk", "gawk", "mawk", "nawk") or os.path.lexists(tools / name):
                     continue
                 os.symlink(os.path.join(d, name), tools / name)
         self.env["PATH"] = str(self.mockbin) + os.pathsep + str(tools)
