@@ -124,6 +124,44 @@ class SystemInfoRobustnessTests(unittest.TestCase):
         self.assertIn("19. FULL SYSLOG DUMP", report)
         self.assertIn("End of System Information Report", report)
 
+    def test_runs_on_a_unit_without_sed_or_awk(self):
+        # A 3G Basic 9302 has neither (issue #59): with platform.sh sourced,
+        # the report must come out whole, with no "sed: not found", and take
+        # the train from platform.sh (no sw_trainname.txt on a 3G Basic).
+        common = self.sd / "scripts" / "common"
+        common.mkdir(parents=True)
+        (common / "platform.sh").write_bytes(
+            (SOURCE.parents[3] / "core" / "platform.sh").read_bytes())
+        self._write(self.mockbin / "sloginfo",
+                    '#!/bin/sh\necho "x 5 10000 0 pid 86047: +++ Train TEST_EU_P0029_D1"\n')
+        self._write(
+            self.mockbin / "pidin",
+            '#!/bin/sh\ncase "$1" in\n'
+            '  ar) printf "     pid Arguments\\n       1 procnto\\n    4098 /usr/sbin/io-pkt-v4 -d x\\n" ;;\n'
+            '  *) echo "pidin $* mock" ;;\n'
+            'esac\n')
+        tools = self.root / "tools"
+        tools.mkdir()
+        for d in ("/usr/bin", "/bin", "/usr/sbin", "/sbin"):
+            if not os.path.isdir(d):
+                continue
+            for name in os.listdir(d):
+                if name in ("sed", "awk", "gawk", "mawk", "nawk") or os.path.lexists(tools / name):
+                    continue
+                os.symlink(os.path.join(d, name), tools / name)
+        self.env["PATH"] = str(self.mockbin) + os.pathsep + str(tools)
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = self._report()
+        self.assertIn("End of System Information Report", report)
+        for text in (report, result.stderr):
+            self.assertNotRegex(text, r"\b(sed|awk)\b[^\n]*not found")
+        self.assertIn("Train: TEST_EU_P0029_D1", report)
+        self.assertIn("/usr/sbin/io-pkt-v4", report)       # programs, not PIDs
+        self.assertNotRegex(report, r"(?m)^4098$")
+        if os.path.isfile("/etc/hosts"):
+            self.assertTrue((self.sd / "var" / "backup" / "etc" / "_etc_hosts").is_file())
+
     def test_global_watchdog_catches_an_unwrapped_hang(self):
         # #12's "unknown stall point": hang a command that is NOT run_bounded
         # (pidin info, section 1). Only the global watchdog can save it.
