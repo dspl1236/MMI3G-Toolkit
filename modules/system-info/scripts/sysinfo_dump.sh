@@ -122,7 +122,10 @@ echo "================================================================"
 
 echo ""
 echo "--- Software Train ---"
-TRAIN=$(cat /dev/shmem/sw_trainname.txt 2>/dev/null)
+# platform.sh's train: sw_trainname.txt on a 3G+, sloginfo on 3G Basic/High (issue #59)
+TRAIN="${MMI_TRAIN}"
+[ "$TRAIN" = "n/a" ] && TRAIN=""
+[ -n "$TRAIN" ] || TRAIN=$(cat /dev/shmem/sw_trainname.txt 2>/dev/null)
 echo "Train: ${TRAIN:-unknown}"
 cp /dev/shmem/sw_trainname.txt "${OUTDIR}/sw_train.txt" 2>/dev/null
 
@@ -130,9 +133,9 @@ echo ""
 echo "--- MMI Variant Detection ---"
 for f in /etc/pci-3g_*.cfg; do
     [ -f "$f" ] || continue
-    VID=$(echo "$f" | sed -n 's|.*/pci-3g_\([0-9]*\)\.cfg|\1|p')
+    VID="${f#/etc/pci-3g_}"; VID="${VID%.cfg}"
     case "$VID" in
-        9304) echo "Variant: MMI 3G Basic ($VID)" ;;
+        9302|9304) echo "Variant: MMI 3G Basic ($VID)" ;;
         9308) echo "Variant: MMI 3G High ($VID)" ;;
         9411) echo "Variant: MMI 3G+ ($VID)" ;;
         9436) echo "Variant: MMI 3G+ Gen2 ($VID)" ;;
@@ -427,8 +430,9 @@ section_mark 9
 echo "================================================================"
 
 run_bounded "${MMI_CMD_BUDGET}" pidin ar > "${OUTDIR}/processes.txt" 2>/dev/null
-# Show unique process names only (reuse the bounded capture above; no 2nd pidin)
-awk '{print $1}' "${OUTDIR}/processes.txt" 2>/dev/null | sort -u | grep -v "^name$" | grep -v "^$"
+# Show unique programs only (reuse the bounded capture above; no 2nd pidin).
+# pidin ar prints "pid Arguments": the program is the second field.
+awk '{print $2}' "${OUTDIR}/processes.txt" 2>/dev/null | sort -u | grep -v "^Arguments$" | grep -v "^$"
 
 # ============================================================
 # 10. SYSLOG
@@ -439,7 +443,7 @@ echo "  10. SYSTEM LOG"
 section_mark 10
 echo "================================================================"
 
-sloginfo 2>/dev/null | sed -n '1,200p' > "${OUTDIR}/syslog.txt" 2>/dev/null
+sloginfo 2>/dev/null | head -200 > "${OUTDIR}/syslog.txt" 2>/dev/null
 echo "Syslog saved (first 200 lines)"
 
 # ============================================================
@@ -552,7 +556,13 @@ for searchdir in /mnt/efs-persist /mnt/persist /mnt/efs-system/etc; do
                 echo "    $f"
                 # Names only: a Wi-Fi key or token stays out of the report (SSIDs are shown).
                 grep -Ein "ssid=|psk=|passphrase=|password=|token=|apikey=" "$f" 2>/dev/null | head -5 | \
-                    sed -e '/[Ss][Ss][Ii][Dd]=/!s/=.*/=<value hidden>/' -e 's/^/      /'
+                    while IFS= read -r l; do
+                        case "$l" in
+                            *[Ss][Ss][Ii][Dd]=*) ;;
+                            *=*) l="${l%%=*}=<value hidden>" ;;
+                        esac
+                        echo "      $l"
+                    done
             done
         fi
     fi
@@ -749,7 +759,7 @@ echo "================================================================"
 mkdir "${BACKUP}/etc" 2>/dev/null
 for f in /etc/inetd.conf /etc/shadow /etc/passwd /etc/hosts /etc/resolv.conf /etc/qdb.cfg /etc/hmi_country.txt; do
     if [ -f "$f" ] || [ -L "$f" ]; then
-        BNAME=$(echo "$f" | sed 's|/|_|g')
+        BNAME=$(set -f; IFS=/; set -- $f; IFS=_; echo "$*")   # /etc/hosts -> _etc_hosts
         cp "$f" "${BACKUP}/etc/${BNAME}" 2>/dev/null
         echo "  Backed up: $f"
     fi
@@ -768,12 +778,23 @@ section_mark 21
 
 echo ""
 echo "--- Main unit identification ---"
-echo "  MainUnit-version:  $(sed -n 's/^version = //p' /etc/version/MainUnit-version.txt 2>/dev/null | head -1)"
+# plain shell, no sed: a 3G Basic 9302 has none (issue #59)
+MU_VER="${MMI_SW_VERSION}"
+[ "$MU_VER" = "n/a" ] && MU_VER=""
+SRV_VARIANT=""
+if [ -f /etc/mmi3g-srv-starter.cfg ]; then
+    while IFS= read -r l || [ -n "$l" ]; do
+        case "$l" in
+            '<VariantName>'*) l="${l#'<VariantName>'}"; SRV_VARIANT="${l%%'</VariantName>'*}"; break ;;
+        esac
+    done < /etc/mmi3g-srv-starter.cfg
+fi
+echo "  MainUnit-version:  ${MU_VER}"
 echo "  hwSample:          $(cat /etc/hwSample 2>/dev/null)"
-echo "  hmi_type:          $(cat /etc/hmi_type.txt 2>/dev/null | sed 's/\"//g')"
-echo "  srv-starter variant: $(sed -n 's,^<VariantName>,,;s,</VariantName>.*$,,p' /etc/mmi3g-srv-starter.cfg 2>/dev/null | head -1)"
+echo "  hmi_type:          $(cat /etc/hmi_type.txt 2>/dev/null | tr -d '"')"
+echo "  srv-starter variant: ${SRV_VARIANT}"
 echo "  Gracenote DB (first lines):"
-head -3 /mnt/gracenode/db/gracenote.txt 2>/dev/null | sed 's/^/    /'
+head -3 /mnt/gracenode/db/gracenote.txt 2>/dev/null | while IFS= read -r l; do echo "    $l"; done
 
 echo ""
 echo "--- Navigation packages ---"
