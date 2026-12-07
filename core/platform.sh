@@ -543,12 +543,21 @@ fi
 
 # -------- Variant detection (authoritative: /etc/pci-3g_*.cfg) --------
 # Identification reads in plain shell: a 3G Basic 9302 has no sed (issue #59).
-# _mmi_slog_train: the train from sloginfo lines (text after "+++ Train ")
+# _mmi_slog_train: the train from sloginfo lines (text after "+++ Train "),
+# without the trailing blanks the 3G Basic's line carries
 _mmi_slog_train() {
-    local _l
+    local _l _t
     while IFS= read -r _l; do
         case "$_l" in
-            *'+++ Train '*) _mmi_pl "${_l##*'+++ Train '}"; return 0 ;;
+            *'+++ Train '*)
+                _t="${_l##*'+++ Train '}"
+                while :; do
+                    case "$_t" in
+                        *' '|*'	') _t="${_t%?}" ;;
+                        *) break ;;
+                    esac
+                done
+                _mmi_pl "$_t"; return 0 ;;
         esac
     done
 }

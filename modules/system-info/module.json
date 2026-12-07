@@ -1,6 +1,6 @@
 {
     "name": "system-info",
-    "version": "3.0.2",
+    "version": "3.0.3",
     "description": "Deep system forensic — gathers identity, activations, credentials, storage, network, persistence state, RSA keys, DataPST database, IPC channel captures (CAN/BAP data), QDB dumps, full process maps, syslog, and system configs. Single pass, no flash writes.",
     "author": "dspl1236",
     "status": "ready",

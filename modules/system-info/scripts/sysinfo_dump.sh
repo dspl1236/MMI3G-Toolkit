@@ -785,7 +785,7 @@ SRV_VARIANT=""
 if [ -f /etc/mmi3g-srv-starter.cfg ]; then
     while IFS= read -r l || [ -n "$l" ]; do
         case "$l" in
-            '<VariantName>'*) l="${l#'<VariantName>'}"; SRV_VARIANT="${l%%'</VariantName>'*}"; break ;;
+            *'<VariantName>'*) l="${l#*'<VariantName>'}"; SRV_VARIANT="${l%%'</VariantName>'*}"; break ;;
         esac
     done < /etc/mmi3g-srv-starter.cfg
 fi

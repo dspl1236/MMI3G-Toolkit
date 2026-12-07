@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-06",
+    "generated": "2026-12-07",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1231,7 +1231,7 @@
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 32069
+                    "size": 32071
                 }
             ]
         },
