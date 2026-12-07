@@ -1315,6 +1315,35 @@
                 }
             ]
         },
+        "wifi-binaries": {
+            "status": "alpha",
+            "description": "Copies the factory files wifi-sta checks (devnp-mv8688uap.so, dhcp.client, dhcp-up) to the card with their cksum and QNX build info, so a firmware wifi-sta does not know yet can be compared with the reviewed builds. Read only on the unit.",
+            "standalone": true,
+            "run_script": "wifi_binaries.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/wifi-binaries",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 968
+                },
+                {
+                    "path": "scripts/wifi_binaries.sh",
+                    "size": 3218
+                }
+            ]
+        },
         "wifi-sta": {
             "status": "alpha",
             "description": "Wi-Fi client (station mode): the MMI 3G+ joins a phone hotspot (WPA2-PSK) instead of running the car's access point, and the factory LAN mode routes online services through it. Ships a new 88W8688 station driver, wpa_supplicant 2.11 and Marvell's linux-firmware station firmware; the factory driver cannot do station mode.",
