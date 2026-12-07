@@ -103,6 +103,7 @@ Status comes from each module's `module.json`: **Tested** = run in cars, **Ready
 |--------|--------|--------------|
 | **system-info** | Ready | One report of the whole unit, written to the card: identity and variant, credentials, persistence and shared memory, navigation database and maps, HDD, network and reachability, processes and logs |
 | **quick-health** | Alpha | A 20-second read-only check: firmware, GEM, free space, network (route, internet, name lookups) and the Wi-Fi client. The report goes to `var/health/`, and the **Check card** tab reads it |
+| **premod-backup** | Alpha | Copies `lsd.sh`, the GEM `engdefs` screens and `/HBpersistence` to `var/premod-backup/` on the card, each verified by `cksum`, before you install mods. Read only on the unit |
 | **gem-activator** | Ready | Enables the GEM from the card (see above) and adds the toolkit's own GEM menu |
 | **gauges-dashboard** | Ready | GEM screens with battery voltage, GPS satellites and altitude, firmware and USB details, and logging to the card. No engine values: those do not reach the MMI |
 | **mmi-dtc-checker** | Tested | The MMI's own fault memory in one 20-row GEM screen, with clear. It does not read other control units |

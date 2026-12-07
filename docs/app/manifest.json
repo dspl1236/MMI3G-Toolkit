@@ -1108,6 +1108,36 @@
                 }
             ]
         },
+        "premod-backup": {
+            "status": "alpha",
+            "description": "Copies the unit files that mods change (lsd.sh, the GEM engdefs screens and /HBpersistence) to the card with a checksum list, so there is an independent copy to compare against or restore from. Read only on the unit.",
+            "standalone": true,
+            "run_script": "premod_backup.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/premod-backup",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G",
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 1050
+                },
+                {
+                    "path": "scripts/premod_backup.sh",
+                    "size": 3459
+                }
+            ]
+        },
         "quick-health": {
             "status": "alpha",
             "description": "A 20-second look at the unit: firmware, GEM, free space, the network (route, internet, name lookups) and the Wi-Fi client. Read only; writes only its report to the card.",
