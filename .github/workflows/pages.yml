@@ -10,6 +10,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read   # list this run's artifacts (the wait step below)
 
 concurrency:
   group: pages
@@ -45,6 +46,26 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+      # GitHub's artifact list can lag the upload by 10-20 s; deploy-pages then
+      # finds "0 artifact(s)" and fails (5 times between 11-28 and 12-07). Wait
+      # until the artifact is listed. Re-running a failed attempt doesn't help:
+      # the deploy then finds both attempts' artifacts and refuses. Start a new
+      # run instead (Actions > Deploy GitHub Pages > Run workflow).
+      - name: Wait until GitHub lists the artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+                  -q '[.artifacts[] | select(.name == "github-pages")] | length')
+            if [ "${n:-0}" -ge 1 ]; then
+              echo "artifact listed after $(( (i - 1) * 5 )) s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "artifact still not listed after 2 min; trying the deploy anyway"
 
       - id: deployment
         uses: actions/deploy-pages@v5
