@@ -13,6 +13,7 @@ LSD_SCRIPT=/mnt/efs-system/lsd/lsd.sh
 ENGDEFS_DIR=/mnt/efs-system/engdefs
 PERSISTENCE_DIR=/HBpersistence
 TRAIN_FILE=/dev/shmem/sw_trainname.txt
+SKIPPED_DIRS="boardbook"
 
 : "${MMI_COPY_BUDGET:=120}"
 
@@ -40,15 +41,53 @@ progress() {
     return 0
 }
 
-# checksum_tree <dir>: "<cksum> <bytes> <path>" for every file below it.
+# is_skipped <entry>: a top-level folder left out, such as /HBpersistence's
+# boardbook (the owner's manual, a read-only image mounted from the nav disk).
+is_skipped() {
+    for _skip in ${SKIPPED_DIRS}; do
+        [ "$1" = "./${_skip}" ] && return 0
+    done
+    return 1
+}
+
+# checksum_tree <dir>: "<cksum> <bytes> <path>" for every file below it,
+# leaving out links and skipped folders as copy_tree does.
 checksum_tree() {
     for entry in "$1"/* "$1"/.[!.]*; do
-        if [ -d "${entry}" ]; then
+        if [ -L "${entry}" ] || is_skipped "${entry}"; then
+            continue
+        elif [ -d "${entry}" ]; then
             checksum_tree "${entry}"
         elif [ -f "${entry}" ]; then
             cksum "${entry}"
         fi
     done
+}
+
+# copy_tree <dir> <destination> <name>: the files and folders below dir.
+# FAT cannot hold links, so each one goes to links.txt with its target.
+copy_tree() {
+    for entry in "$1"/* "$1"/.[!.]*; do
+        if [ -L "${entry}" ]; then
+            echo "$3 $(ls -ld "${entry}")" >> "${BACKUP_DIR}/links.txt"
+        elif is_skipped "${entry}"; then
+            echo "skipped: $3/${entry#./}"
+        elif [ -d "${entry}" ]; then
+            mkdir -p "$2/${entry}" && copy_tree "${entry}" "$2" "$3" || return 1
+        elif [ -f "${entry}" ]; then
+            cp "${entry}" "$2/${entry}" || return 1
+        fi
+    done
+}
+
+# copy_source <source> <name in backup>: a folder is walked from inside, so
+# a source that is itself a link is copied as the folder it points to.
+copy_source() {
+    if [ -d "$1" ]; then
+        mkdir -p "${BACKUP_DIR}/$2" && ( cd "$1" && copy_tree . "${BACKUP_DIR}/$2" "$2" )
+    else
+        cp "$1" "${BACKUP_DIR}/$2"
+    fi
 }
 
 # fingerprint <file or dir>: checksums with paths relative to it, so a
@@ -68,7 +107,7 @@ back_up() {
         return 0
     fi
     progress "$2"
-    if run_bounded "${MMI_COPY_BUDGET}" cp -R "$1" "${BACKUP_DIR}/$2" &&
+    if run_bounded "${MMI_COPY_BUDGET}" copy_source "$1" "$2" &&
        [ "$(fingerprint "$1")" = "$(fingerprint "${BACKUP_DIR}/$2")" ]; then
         echo "ok: $1 -> $2"
         fingerprint "$1" | sed -e "s|^|$2 |" >> "${BACKUP_DIR}/checksums.txt"

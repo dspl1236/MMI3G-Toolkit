@@ -1,6 +1,6 @@
 {
     "name": "premod-backup",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Copies the unit files that mods change (lsd.sh, the GEM engdefs screens and /HBpersistence) to the card with a checksum list, so there is an independent copy to compare against or restore from. Read only on the unit.",
     "author": "nbradford",
     "status": "alpha",
@@ -12,5 +12,5 @@
     "scripts": [
         "premod_backup.sh - copy lsd.sh, engdefs/ and /HBpersistence to var/premod-backup/<date>/ on the card, each verified by cksum"
     ],
-    "notes": "Run it on its own card before wifi-sta or any other module that edits flash. Each copy is compared with its source by cksum; a mismatch fails the run. checksums.txt in the backup lists every file as '<name in backup> <cksum> <bytes> <path>'. Restoring is manual: compare the unit against checksums.txt, then copy back only the files that changed."
+    "notes": "Run it on its own card before wifi-sta or any other module that edits flash. Each copy is compared with its source by cksum; a mismatch fails the run. checksums.txt in the backup lists every file as '<name in backup> <cksum> <bytes> <path>'. Restoring is manual: compare the unit against checksums.txt, then copy back only the files that changed. Links are not copied (FAT cannot hold them): links.txt lists each with its target. /HBpersistence's boardbook (a read-only image of the owner's manual) is skipped."
 }

@@ -1130,11 +1130,11 @@
             "files": [
                 {
                     "path": "module.json",
-                    "size": 1050
+                    "size": 1214
                 },
                 {
                     "path": "scripts/premod_backup.sh",
-                    "size": 3459
+                    "size": 4846
                 }
             ]
         },

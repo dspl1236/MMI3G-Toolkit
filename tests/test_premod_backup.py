@@ -35,13 +35,19 @@ class PremodBackupTests(unittest.TestCase):
         self.script.write_text(text)
 
     def make_unit(self):
-        for folder in ('lsd', 'engdefs', 'HBpersistence/FSC'):
+        """/HBpersistence is a link to efs-persist, as on an HN+ P0925 unit."""
+        persist = self.unit / 'efs-persist'
+        for folder in ('lsd', 'engdefs', 'efs-persist/FSC', 'efs-persist/boardbook'):
             (self.unit / folder).mkdir(parents=True)
+        (self.unit / 'HBpersistence').symlink_to(persist)
         (self.unit / 'lsd' / 'lsd.sh').write_text('#!/bin/ksh\necho factory\n')
         (self.unit / 'engdefs' / 'Main.esd').write_text('screen Main\n')
-        (self.unit / 'HBpersistence' / 'DBGModeActive').write_text('')
-        (self.unit / 'HBpersistence' / '.hidden').write_text('x')
-        (self.unit / 'HBpersistence' / 'FSC' / 'a.fsc').write_bytes(b'\x00\x01')
+        (persist / 'DBGModeActive').write_text('')
+        (persist / '.hidden').write_text('x')
+        (persist / 'FSC' / 'a.fsc').write_bytes(b'\x00\x01')
+        (persist / 'boardbook' / 'manual.html').write_text('<html>')
+        (persist / 'engdefs').symlink_to(self.unit / 'engdefs')
+        (persist / 'Splashscreen.png').symlink_to(self.unit / 'lsd' / 'lsd.sh')
         (self.unit / 'sw_trainname.txt').write_text('HN+R_US_AU_K0942_3\n')
 
     def run_it(self, extra_path=None):
@@ -68,6 +74,23 @@ class PremodBackupTests(unittest.TestCase):
         self.assertTrue(log.endswith('RESULT: OK\n'), log)
         self.assertIn('[premod-backup] RESULT: OK', out.stdout)
 
+    def test_links_are_listed_not_copied(self):
+        out, backup = self.run_it()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        persist_copy = backup / 'HBpersistence'
+        self.assertFalse((persist_copy / 'engdefs').exists())
+        self.assertFalse((persist_copy / 'Splashscreen.png').exists())
+        links = (backup / 'links.txt').read_text()
+        self.assertIn(f'-> {self.unit}/engdefs', links)
+        self.assertIn('Splashscreen.png ->', links)
+        self.assertTrue(all(line.startswith('HBpersistence ') for line in links.splitlines()), links)
+
+    def test_boardbook_is_skipped(self):
+        out, backup = self.run_it()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertFalse((backup / 'HBpersistence' / 'boardbook').exists())
+        self.assertIn('skipped: HBpersistence/boardbook\n', (backup / 'backup.log').read_text())
+
     def test_absent_source_is_reported_not_failed(self):
         (self.unit / 'engdefs' / 'Main.esd').unlink()
         (self.unit / 'engdefs').rmdir()
@@ -84,7 +107,7 @@ class PremodBackupTests(unittest.TestCase):
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         log = (backup / 'backup.log').read_text()
         self.assertIn('FAILED: ', log)
-        self.assertIn('RESULT: FAILED (1)\n', log)
+        self.assertIn('RESULT: FAILED (3)\n', log)
 
 
 if __name__ == '__main__':
