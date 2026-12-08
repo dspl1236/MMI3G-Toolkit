@@ -1,6 +1,6 @@
 {
     "name": "system-info",
-    "version": "3.0.3",
+    "version": "3.0.4",
     "description": "Deep system forensic — gathers identity, activations, credentials, storage, network, persistence state, RSA keys, DataPST database, IPC channel captures (CAN/BAP data), QDB dumps, full process maps, syslog, and system configs. Single pass, no flash writes.",
     "author": "dspl1236",
     "status": "ready",
@@ -12,5 +12,5 @@
     "scripts": [
         "sysinfo_dump.sh - Full diagnostic + deep backup to SD card"
     ],
-    "notes": "v3.0: Added deep binary backup (DataPST.db, RSA keys, FSC certs, oadb), IPC channel capture (ch2-ch11 with 3s windows), QDB database dump, extended pidin (priorities, memory, file descriptors), full syslog, and /etc/ config file backup. 20 sections total. v3.0.1: section 18's `pidin fd` is now OPT-IN (empty file 'sysinfo-fd-dump' on the card root) — it can wedge a unit into an unkillable kernel wait that the time-bound cannot kill, which stalled the whole run on a real MMI 3G+ before reaching sections 19-21; skipped by default."
+    "notes": "v3.0: Added deep binary backup (DataPST.db, RSA keys, FSC certs, oadb), IPC channel capture (ch2-ch11 with 3s windows), QDB database dump, extended pidin (priorities, memory, file descriptors), full syslog, and /etc/ config file backup. 20 sections total. v3.0.1: section 18's `pidin fd` is now OPT-IN (empty file 'sysinfo-fd-dump' on the card root) — it can wedge a unit into an unkillable kernel wait that the time-bound cannot kill, which stalled the whole run on a real MMI 3G+ before reaching sections 19-21; skipped by default. v3.0.4: section 22 (Wi-Fi and network files) lists the cksums of the factory files wifi-sta checks (devnp-mv8688uap.so, dhcp.client, dhcp-up) and copies them to var/backup/wifi, so a firmware wifi-sta does not know yet can be compared byte for byte (issues #67, #68); also the network drivers, the LAN-mode flag and whether wifi-sta is installed."
 }

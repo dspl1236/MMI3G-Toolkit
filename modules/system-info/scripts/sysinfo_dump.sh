@@ -89,7 +89,7 @@ run_bounded() {
 _finished() { show_screen done.png; }
 
 # section_mark <n>: the card's status screen shows which section is running.
-SECTIONS=21
+SECTIONS=22
 section_mark() {
     [ -n "${FORGE_PROGRESS:-}" ] || return 0
     echo "${FORGE_MOD_RANGE:+${FORGE_MOD_RANGE} }System info: section $1 of ${SECTIONS}" > "${FORGE_PROGRESS}" 2>/dev/null
@@ -837,6 +837,49 @@ for f in /dev/shmem/*; do
     fi
 done
 echo "  copied $(ls "${BACKUP}/shmem/" 2>/dev/null | wc -l) file(s)"
+
+# ============================================================
+# 22. WI-FI AND NETWORK FILES
+#     The factory files wifi-sta checks, with their cksums, and copies
+#     of them in backup/wifi: a firmware wifi-sta does not know yet can
+#     be compared byte for byte from this card alone (issues #67, #68).
+#     Reads only; the radio itself is not touched.
+# ============================================================
+echo ""
+echo "================================================================"
+echo "  22. WI-FI AND NETWORK FILES"
+echo "================================================================"
+section_mark 22
+
+echo ""
+echo "--- Factory files wifi-sta checks (cksum, bytes) ---"
+mkdir "${BACKUP}/wifi" 2>/dev/null
+for f in /lib/dll/devnp-mv8688uap.so /usr/sbin/dhcp.client /etc/dhcp/dhcp-up; do
+    if [ -f "$f" ]; then
+        s=$(cksum "$f" 2>/dev/null | { read -r a b rest && echo "$a $b"; })
+        echo "  $f: ${s:-(no cksum on this unit)}"
+        cp "$f" "${BACKUP}/wifi/" 2>/dev/null && echo "    copied to backup/wifi/${f##*/}"
+    else
+        echo "  $f: absent"
+    fi
+done
+
+echo ""
+echo "--- Network drivers (/lib/dll/devn*) ---"
+ls -la /lib/dll/devn* 2>/dev/null || echo "  none"
+
+echo ""
+echo "--- LAN mode and wifi-sta ---"
+if [ -f /HBpersistence/DLinkReplacesPPP ]; then
+    echo "  LAN-mode flag (DLinkReplacesPPP): set"
+else
+    echo "  LAN-mode flag (DLinkReplacesPPP): not set"
+fi
+if [ -f /mnt/persistence/wifi-sta/sta-mode.sh ]; then
+    echo "  wifi-sta: installed, sta-mode.sh $(cksum /mnt/persistence/wifi-sta/sta-mode.sh 2>/dev/null | { read -r a b rest && echo "$a $b"; })"
+else
+    echo "  wifi-sta: not installed"
+fi
 
 echo ""
 echo "################################################################"

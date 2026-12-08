@@ -159,6 +159,11 @@ class SystemInfoRobustnessTests(unittest.TestCase):
         self.assertIn("Train: TEST_EU_P0029_D1", report)
         self.assertIn("/usr/sbin/io-pkt-v4", report)       # programs, not PIDs
         self.assertNotRegex(report, r"(?m)^4098$")
+        # section 22: the Wi-Fi files (absent on a host) and the end after it
+        self.assertIn("  22. WI-FI AND NETWORK FILES", report)
+        self.assertIn("/lib/dll/devnp-mv8688uap.so: absent", report)
+        self.assertLess(report.index("22. WI-FI AND NETWORK FILES"),
+                        report.index("End of System Information Report"))
         if os.path.isfile("/etc/hosts"):
             self.assertTrue((self.sd / "var" / "backup" / "etc" / "_etc_hosts").is_file())
 

@@ -1,6 +1,6 @@
 {
     "name": "wifi-sta",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Wi-Fi client (station mode): the MMI 3G+ joins a phone hotspot (WPA2-PSK) instead of running the car's access point, and the factory LAN mode routes online services through it. Ships a new 88W8688 station driver, wpa_supplicant 2.11 and Marvell's linux-firmware station firmware; the factory driver cannot do station mode.",
     "author": "chundla",
     "status": "alpha",
@@ -24,7 +24,7 @@
         "packet_engine_driver": "modules/wifi-sta/source/mmi3g-wifi-sta-c242251.tar.gz (fork of mmi3g-wifi-sta, commit c242251)"
     },
     "notes": [
-        "Run in a car on one firmware: 9411, HN+R_US_AU_K0942_3, MU 1038 (2012 Audi A6, North America). The installer checks the factory files it has to stop and restore, not the firmware version: devnp-mv8688uap.so (1022510863 93538), dhcp.client (263280565 57048) and dhcp-up (factory 3046797907 6292, or DrGER's LTE 1601281849 792). Those files are byte-identical in HN+R K0942_3 (US), K0942_4 (EU, MU9411) and K0942_6 (MU9498), so it installs on those; the RNS-850 v711 (MU9478) build of the driver and dhcp.client (1434548109 93538, 3280025194 57048, differing only in load addresses) is accepted too but not yet run. Other firmware is refused with nothing changed. A card with an empty wifi-sta/CHECK file (the web builder's Check only) reports every check, including the radio through the probe's read-only guard, and changes nothing.",
+        "Run in a car on one firmware: 9411, HN+R_US_AU_K0942_3, MU 1038 (2012 Audi A6, North America). The installer checks the factory files it has to stop and restore, not the firmware version: devnp-mv8688uap.so (1022510863 93538), dhcp.client (263280565 57048) and dhcp-up (factory 3046797907 6292, or DrGER's LTE 1601281849 792). Those files are byte-identical in HN+R K0942_3 (US), K0942_4 (EU, MU9411) and K0942_6 (MU9498), so it installs on those; other firmware's builds of the driver and dhcp.client, differing only in load addresses, are accepted too but not yet run: RNS-850 v711 (MU9478; 1434548109 93538, 3280025194 57048), HN+_US_AU3G_P0925 (2405312637 93538, 2255460373 57048; issue #67) and HN+R_US_AU_K1500_R (2573875103 93538, 2147969585 57048; issue #68). Other firmware is refused with nothing changed. A card with an empty wifi-sta/CHECK file (the web builder's Check only) reports every check, including the radio through the probe's read-only guard, and changes nothing.",
         "installs_to_flash is false so the builder does not copy scripts or platform.sh to efs-system. The module's own scripts write two things on flash: the WifiClient.esd screen in /mnt/efs-system/engdefs and a five-line marked block in /mnt/efs-system/lsd/lsd.sh, each with a backup and its own rollback. The station files go on the HDD (about 1 MB).",
         "Needs the GEM enabled (gem-activator) to use the screen. SSH over the hotspot is optional and needs chundla/qnx632-openssh installed."
     ],

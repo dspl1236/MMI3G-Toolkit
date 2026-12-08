@@ -77,11 +77,20 @@ driver=/lib/dll/devnp-mv8688uap.so
 driver_sum='1022510863 93538'
 dhcp_client=/usr/sbin/dhcp.client
 dhcp_client_sum='263280565 57048'
-# The RNS-850 (v711, MU9478) carries the same two programs, differing only in
-# the ELF program headers' load addresses (p_paddr) that mkifs stamps per
-# image: compared offline, not yet run on an RNS-850.
+# Other firmware carries the same two programs, differing only in the ELF
+# program headers' load addresses (p_paddr) that mkifs stamps per image; with
+# p_paddr zeroed they cksum as K0942_3's (3028561193 93538, 3156144068 57048).
+# None of these has run the station yet.
+#   RNS-850 v711 (MU9478): compared offline
+#   HN+_US_AU3G_P0925 (A4 allroad B8.5): zeroed sums from the unit, issue #67
+#   HN+R_US_AU_K1500_R (S8 D4): the one page-aligned load address that gives
+#     the unit's sums, issue #68
 driver_sum_rns850='1434548109 93538'
 dhcp_client_sum_rns850='3280025194 57048'
+driver_sum_p0925='2405312637 93538'
+dhcp_client_sum_p0925='2255460373 57048'
+driver_sum_k1500='2573875103 93538'
+dhcp_client_sum_k1500='2147969585 57048'
 dhcp_up=/etc/dhcp/dhcp-up
 dhcp_up_sum='3046797907 6292'
 # DrGER's LTE dhcp-up (20230218), which many 3G+ units run instead; it gives a
@@ -163,12 +172,12 @@ check_card() {
 check_unit() {
     [ "$(uname -s)" = QNX ] || fail "run this on the MMI"
     case "$(sum_of "$driver")" in
-        "$driver_sum"|"$driver_sum_rns850") ;;
-        *) fail "$driver is $(sum_of "$driver"), not the $driver_sum the station was validated with (nor the RNS-850's $driver_sum_rns850); this firmware is not supported, nothing was changed" ;;
+        "$driver_sum"|"$driver_sum_rns850"|"$driver_sum_p0925"|"$driver_sum_k1500") ;;
+        *) fail "$driver is $(sum_of "$driver"), not the $driver_sum the station was validated with nor another firmware's build of it this module knows; this firmware is not supported, nothing was changed" ;;
     esac
     case "$(sum_of "$dhcp_client")" in
-        "$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;
-        *) fail "$dhcp_client is $(sum_of "$dhcp_client"), not the $dhcp_client_sum the station was validated with (nor the RNS-850's $dhcp_client_sum_rns850); this firmware is not supported, nothing was changed" ;;
+        "$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500") ;;
+        *) fail "$dhcp_client is $(sum_of "$dhcp_client"), not the $dhcp_client_sum the station was validated with nor another firmware's build of it this module knows; this firmware is not supported, nothing was changed" ;;
     esac
     case "$(sum_of "$dhcp_up")" in
         "$dhcp_up_sum") say "the factory driver, dhcp.client and dhcp-up are the validated ones" ;;
@@ -200,11 +209,15 @@ check_only() {
     case "$(sum_of "$driver")" in
         "$driver_sum") chk_ok "$driver is the factory driver the station was validated with" ;;
         "$driver_sum_rns850") chk_ok "$driver is the RNS-850's build of the validated driver (same code; not yet run on an RNS-850)" ;;
+        "$driver_sum_p0925") chk_ok "$driver is P0925's build of the validated driver (same code; not yet run on P0925)" ;;
+        "$driver_sum_k1500") chk_ok "$driver is K1500's build of the validated driver (same code; not yet run on K1500)" ;;
         *) chk_no "$driver is $(sum_of "$driver"), a factory driver this module does not know" ;;
     esac
     case "$(sum_of "$dhcp_client")" in
         "$dhcp_client_sum") chk_ok "$dhcp_client is the validated factory one" ;;
         "$dhcp_client_sum_rns850") chk_ok "$dhcp_client is the RNS-850's build of the validated one" ;;
+        "$dhcp_client_sum_p0925") chk_ok "$dhcp_client is P0925's build of the validated one" ;;
+        "$dhcp_client_sum_k1500") chk_ok "$dhcp_client is K1500's build of the validated one" ;;
         *) chk_no "$dhcp_client is $(sum_of "$dhcp_client"), one this module does not know" ;;
     esac
     case "$(sum_of "$dhcp_up")" in

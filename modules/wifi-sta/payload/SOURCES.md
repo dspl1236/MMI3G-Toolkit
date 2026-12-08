@@ -43,6 +43,10 @@ lists (ping, TCP and UDP ports), and telnet while
 `/mnt/efs-persist/wifi-sta/gem/telnet-on-hotspot` exists.
 `hotspot.conf.example` says so. See the README, "More than one network"
 and "Ping, telnet and other ports from the network".
+`sta-mode.sh` (and `scripts/wifi_sta_run.sh`) also accept the P0925 and
+K1500 builds of the factory driver and `dhcp.client` (same code, other load
+addresses; issues #67 and #68); `sta-install.sh` pins the new `sta-mode.sh`
+and lists the previous one (`3556864105 56384`) as an earlier build.
 
 The Marvell firmware is redistributed under `LICENCE.Marvell`. It may be
 used only with Marvell silicon (the head unit's 88W8688), and must not be

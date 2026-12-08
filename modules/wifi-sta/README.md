@@ -61,17 +61,26 @@ The radio's power register (`WlanEnable`) is the same in all three, for
 hardware indexes 41, 51 and 61. So the module installs on those as it
 stands, though only K0942_3 has been run in a car.
 
-The **RNS-850** (v711, MU9478) carries the same driver and `dhcp.client`,
-differing only in the load addresses the firmware build stamps into each
-file. The installer accepts those two checksums too; it has **not yet run on
-an RNS-850**. The 3G High (MU9308) has no Wi-Fi driver and is not
-supported.
+Other firmware carries the same driver and `dhcp.client`, differing only in
+the load addresses the firmware build stamps into each file (the ELF
+`p_paddr`). The installer accepts those builds' checksums too; **none has run
+the station yet**:
+- the **RNS-850** (v711, MU9478), compared offline;
+- **HN+_US_AU3G_P0925** (A4 allroad B8.5, 9411): with `p_paddr` zeroed, the
+  unit's files checksum the same as K0942_3's (issue #67);
+- **HN+R_US_AU_K1500_R** (S8 D4, 9411): exactly one page-aligned load address
+  turns the K0942_3 files into the unit's checksums, in each file (issue #68).
+
+The 3G High (MU9308) has no Wi-Fi driver and is not supported.
 
 **Not sure about your car?** Build a card with **Check only** (on the web
 builder's Wi-Fi settings, or an empty `wifi-sta/CHECK` file on the card).
 It reports each of these checks, including the radio module through the
 probe's read-only guard, and changes nothing. Send the
-`var/install-*.log` it writes if anything says `check NO`.
+`var/install-*.log` it writes if anything says `check NO`. A **System info**
+card helps most: its section 22 lists these files' checksums and copies the
+driver and `dhcp.client` to `var/backup/wifi/`, so a firmware the module does
+not know yet can be compared byte for byte.
 
 In the car, the owner reported these working on 2026-10-31, but nothing
 was logged from them:

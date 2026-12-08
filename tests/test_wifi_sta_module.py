@@ -253,6 +253,25 @@ exit 0
         self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
         self.assertIn(f'sta-install.sh install {self.pay}', self.steps())
 
+    def test_the_k1500_builds_of_the_driver_and_dhcp_client_are_accepted(self):
+        self.flag.write_text('')
+        out = self.run_it(MOCK_DRIVER_SUM='2573875103 93538',
+                          MOCK_DHCP_CLIENT_SUM='2147969585 57048', MOCK_CONF_PRESENT='1')
+        self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
+        self.assertIn(f'sta-install.sh install {self.pay}', self.steps())
+
+    def test_check_only_names_the_p0925_and_k1500_builds(self):
+        self.check_card_ready()
+        for name, drv, dhc in (('P0925', '2405312637 93538', '2255460373 57048'),
+                               ('K1500', '2573875103 93538', '2147969585 57048')):
+            with self.subTest(name):
+                out = self.run_it(MOCK_DRIVER_SUM=drv, MOCK_DHCP_CLIENT_SUM=dhc)
+                self.assertIn(f"is {name}'s build of the validated driver (same code; not yet run on {name})",
+                              out.stdout, out.stdout)
+                self.assertIn(f"is {name}'s build of the validated one", out.stdout)
+                self.assertIn('RESULT: OK, check only', out.stdout)
+                self.assertFalse(self.calls.exists())
+
     def test_another_dhcp_client_changes_nothing(self):
         out = self.run_it(MOCK_DHCP_CLIENT_SUM='5 6')
         self.assertIn('this firmware is not supported, nothing was changed', out.stdout)
@@ -310,8 +329,12 @@ exit 0
         text = (PAYLOAD / 'sta-mode.sh').read_text()
         self.assertIn("driver_sum_rns850='1434548109 93538'", text)
         self.assertIn("dhcp_client_sum_rns850='3280025194 57048'", text)
-        self.assertIn('"$driver_sum"|"$driver_sum_rns850") ;;', text)
-        self.assertIn('"$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;', text)
+        for build, drv, dhc in (('p0925', '2405312637 93538', '2255460373 57048'),
+                                ('k1500', '2573875103 93538', '2147969585 57048')):
+            self.assertIn(f"driver_sum_{build}='{drv}'", text)
+            self.assertIn(f"dhcp_client_sum_{build}='{dhc}'", text)
+        self.assertIn('"$driver_sum"|"$driver_sum_rns850"|"$driver_sum_p0925"|"$driver_sum_k1500") ;;', text)
+        self.assertIn('"$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500") ;;', text)
 
     def test_drgers_lte_dhcp_up_is_accepted(self):
         # A unit with DrGER's LTE set-up: his dhcp-up, and the flag already set.
