@@ -53,10 +53,15 @@ lock=$state/lock
 log_file=$state/log
 driver=/lib/dll/devnp-mv8688uap.so
 driver_sum='1022510863 93538'
-# The RNS-850 (v711, MU9478) build of the same driver and dhcp.client: the
-# same code, differing only in the load addresses mkifs stamps per image.
+# Other firmware's builds of the same driver and dhcp.client: the same code,
+# differing only in the load addresses mkifs stamps per image. RNS-850 (v711,
+# MU9478); HN+_US_AU3G_P0925 (issue #67); HN+R_US_AU_K1500_R (issue #68).
 driver_sum_rns850='1434548109 93538'
 dhcp_client_sum_rns850='3280025194 57048'
+driver_sum_p0925='2405312637 93538'
+dhcp_client_sum_p0925='2255460373 57048'
+driver_sum_k1500='2573875103 93538'
+dhcp_client_sum_k1500='2147969585 57048'
 mount_base='irq=13,dma=0x104,clock=25M'
 firmware_path=/lib/dll
 ap_address=192.168.1.1
@@ -513,11 +518,11 @@ preflight() {
     fi
     inbound_read
     case "$(sum_of "$driver")" in
-        "$driver_sum"|"$driver_sum_rns850") ;;
+        "$driver_sum"|"$driver_sum_rns850"|"$driver_sum_p0925"|"$driver_sum_k1500") ;;
         *) refuse "$driver is not the reviewed factory object ($(sum_of "$driver")).";;
     esac
     case "$(sum_of "$dhcp_client")" in
-        "$dhcp_client_sum"|"$dhcp_client_sum_rns850") ;;
+        "$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500") ;;
         *) refuse "$dhcp_client is not the reviewed factory binary ($(sum_of "$dhcp_client")).";;
     esac
     case "$(sum_of "$dhcp_up")" in

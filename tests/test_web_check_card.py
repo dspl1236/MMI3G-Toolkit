@@ -136,7 +136,7 @@ class CheckCardTests(unittest.TestCase):
             'toolkit-card.txt': STAMP, 'var/install-19700101-000001.log': unfinished,
             'var/sysinfo/sysinfo-epoch-1.txt': SYSINFO_STOPPED, 'var/health/health-1.txt': HEALTH}))
         self.assertIn('wifi-sta: unfinished', text)
-        self.assertIn('stopped in section 12 of 21 (CREDENTIAL SWEEP)', text)
+        self.assertIn('stopped in section 12 of 22 (CREDENTIAL SWEEP)', text)
         self.assertIn('  gem: enabled', text)
         self.assertNotIn('HomeNet', text)
         self.assertNotIn('abc12345', text)

@@ -1227,11 +1227,11 @@
             "files": [
                 {
                     "path": "module.json",
-                    "size": 1213
+                    "size": 1560
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 32071
+                    "size": 33736
                 }
             ]
         },
@@ -1310,11 +1310,11 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 13915
+                    "size": 14480
                 },
                 {
                     "path": "module.json",
-                    "size": 3126
+                    "size": 3280
                 },
                 {
                     "path": "payload/CKSUMS",
@@ -1346,7 +1346,7 @@
                 },
                 {
                     "path": "payload/SOURCES.md",
-                    "size": 4486
+                    "size": 4779
                 },
                 {
                     "path": "payload/WifiClient.esd",
@@ -1410,11 +1410,11 @@
                 },
                 {
                     "path": "payload/sta-install.sh",
-                    "size": 20352
+                    "size": 20381
                 },
                 {
                     "path": "payload/sta-mode.sh",
-                    "size": 56384
+                    "size": 56708
                 },
                 {
                     "path": "payload/wpa_supplicant",
@@ -1422,7 +1422,7 @@
                 },
                 {
                     "path": "scripts/wifi_sta_run.sh",
-                    "size": 19501
+                    "size": 20508
                 },
                 {
                     "path": "source/README.md",

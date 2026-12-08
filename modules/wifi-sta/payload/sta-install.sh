@@ -63,7 +63,7 @@ sd8688_helper.bin 600 1538620194 2616
 sd8688.bin 600 251454034 259172
 wpa_supplicant 700 2366746706 491332
 jitter-egd 700 2336099037 35856
-sta-mode.sh 700 3556864105 56384
+sta-mode.sh 700 3734199396 56708
 sta-boot.sh 700 1740009227 5113
 boot-launch.sh 700 898658748 853
 nettest 700 619948689 67024
@@ -71,6 +71,7 @@ fetch 700 210247324 67532'
 # Earlier builds' sums of files this build replaces: an install upgrades
 # them, and remove takes them out as its own.
 older='devn-mv8688sta.so 3938534867 64931
+sta-mode.sh 3556864105 56384
 sta-boot.sh 4201762923 4507
 sta-mode.sh 1667497966 56059
 mv8688-ctl 3277080864 11450
