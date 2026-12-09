@@ -32,6 +32,7 @@ class GeBinariesTests(unittest.TestCase):
         for name in NAV_FILES:
             (nav / name).write_bytes(b'\x7fELF ' + name.encode())
         (self.unit / 'sw_trainname.txt').write_text('HN+_US_AU3G_P0925   \n')
+        self.write_tool('mkdir', 'case "$1" in -p) echo "mkdir: -p fails on the unit card" >&2; exit 1;; esac; exec /bin/mkdir "$@"')
         for tool in ('ifconfig', 'route'):
             self.write_tool(tool, f'echo {tool} output')
         text = SOURCE.read_text()
@@ -57,11 +58,11 @@ class GeBinariesTests(unittest.TestCase):
         self.assertEqual(len(copies), 1, copies)
         return out, copies[0]
 
-    def test_copies_each_file_under_its_unit_path_with_its_sum(self):
+    def test_copies_each_file_into_its_volume_folder_with_its_sum(self):
         out, copies = self.run_it()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         for name in NAV_FILES:
-            copy = Path(f'{copies}{self.unit}{NAV_GEMMI}') / name
+            copy = copies / 'nav' / name
             self.assertEqual(copy.read_bytes(), b'\x7fELF ' + name.encode())
         checksums = (copies / 'checksums.txt').read_text().splitlines()
         self.assertEqual(len(checksums), len(NAV_FILES), checksums)

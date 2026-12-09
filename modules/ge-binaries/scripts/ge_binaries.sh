@@ -49,11 +49,10 @@ sum_of() {
     cksum < "$1" 2>/dev/null | { read -r _sum _size _rest && echo "${_sum} ${_size}"; }
 }
 
-# grab <unit file>: copy it under the same path in GRAB_DIR and verify it.
+# grab <unit file> <card folder>: copy the file into the folder and verify it.
 grab() {
-    _copy="${GRAB_DIR}$1"
+    _copy="$2/${1##*/}"
     progress "${1##*/}"
-    mkdir -p "${_copy%/*}" 2>/dev/null
     _unit_sum=$(sum_of "$1")
     if run_bounded "${LARGE_COPY_BUDGET}" cp "$1" "${_copy}" &&
        [ "$(sum_of "${_copy}")" = "${_unit_sum}" ]; then
@@ -72,8 +71,11 @@ grab_gemmi_dir() {
     fi
     echo "--- $1"
     ls -la "$1" 2>&1
+    _volume="${1%/gemmi}"
+    _card_dir="${GRAB_DIR}/${_volume##*/}"
+    mkdir "${_card_dir}" 2>/dev/null
     for gemmi_file in ${GEMMI_FILES}; do
-        [ -f "$1/${gemmi_file}" ] && grab "$1/${gemmi_file}"
+        [ -f "$1/${gemmi_file}" ] && grab "$1/${gemmi_file}" "${_card_dir}"
     done
     return 0
 }

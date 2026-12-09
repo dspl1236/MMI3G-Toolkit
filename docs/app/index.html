@@ -220,7 +220,7 @@ const MODULES_DISPLAY = [
   { id: "ge-binaries", name: "Google Earth binaries", status: "alpha",
     desc: "Copies the unit's Google Earth library and GEMMI files to the card, so the patch can be checked against this firmware first.",
     compat: ["3G+", "RNS-850"], category: "diag",
-    prereq: null, detail: "Writes var/ge-binaries/<date>/ on the card with the files from /mnt/nav/gemmi and /mnt/efs-system/gemmi (libembeddedearth.so, gemmi_final, drivers.ini...), each checked against the unit by cksum, plus the network state, checksums.txt and report.log. Runs ge_probe.sh as well if it is on the card. Changes nothing on the unit." },
+    prereq: null, detail: "Writes var/ge-binaries/<date>/ on the card with the files from /mnt/nav/gemmi and /mnt/efs-system/gemmi, one folder per volume (libembeddedearth.so, gemmi_final, drivers.ini...), each checked against the unit by cksum, plus the network state, checksums.txt and report.log. Runs ge_probe.sh as well if it is on the card. Changes nothing on the unit." },
   { id: "cp-probe", name: "CP probe", status: "alpha",
     desc: "Read-only Component-Protection check: gathers the live lock evidence to report whether the unit is CP-locked, and flags a stale \"paired\" log line. Changes nothing.",
     compat: ["3G+", "RNS-850"], category: "diag",
