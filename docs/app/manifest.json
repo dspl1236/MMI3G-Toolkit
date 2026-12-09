@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-07",
+    "generated": "2026-12-08",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -406,6 +406,35 @@
                 {
                     "path": "scripts/syslog.sh",
                     "size": 2153
+                }
+            ]
+        },
+        "ge-binaries": {
+            "status": "alpha",
+            "description": "Copies the unit's Google Earth (GEMMI) files, libembeddedearth.so, gemmi_final and drivers.ini, to the card with their cksum, so the google-earth patch offsets can be checked against this firmware's build before anything is deployed. Runs ge_probe.sh too if it is on the card. Read only on the unit.",
+            "standalone": true,
+            "run_script": "ge_binaries.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/ge-binaries",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 1079
+                },
+                {
+                    "path": "scripts/ge_binaries.sh",
+                    "size": 3995
                 }
             ]
         },
