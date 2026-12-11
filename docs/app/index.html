@@ -56,6 +56,8 @@
     .tabs button.on { color: var(--text); border-bottom-color: var(--red); }
     .gh { color: var(--muted); font-size: 12px; text-decoration: none; padding: 5px 10px; border: 1px solid var(--line2); border-radius: 6px; white-space: nowrap; }
     .gh:hover { color: var(--text); }
+    .links { display: inline-flex; gap: 6px; white-space: nowrap; }
+    .gh.tip:hover { border-color: var(--red); }
     .search { flex: 0 1 260px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); font-size: 13px; outline: none; }
     .search:focus, .field:focus { border-color: #4a4a50; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -2137,7 +2139,9 @@ function App() {
         h("nav", { className: "tabs", "aria-label": "Sections" },
           [{ id: "modules", label: "Modules" }, { id: "splash", label: "Splash screen" }, { id: "check", label: "Check card" }].map((t) =>
             h("button", { key: t.id, type: "button", className: tab === t.id ? "on" : "", "aria-current": tab === t.id ? "page" : undefined, onClick: () => setTab(t.id) }, t.label))),
-        h("a", { className: "gh", href: repoUrl, target: "_blank", rel: "noopener" }, "GitHub \u2197")
+        h("span", { className: "links" },
+          h("a", { className: "gh tip", href: "https://hausofdub.com/products/buy-us-a-coffee/", target: "_blank", rel: "noopener", title: "Free and open source. If it saved you a trip to the dealer, leave a tip." }, "\u2615 Tip"),
+          h("a", { className: "gh", href: repoUrl, target: "_blank", rel: "noopener" }, "GitHub \u2197"))
       ),
       tab === "modules" && h("div", { className: "hdr-row" },
         h("input", { type: "search", className: "search", placeholder: "Search modules", "aria-label": "Search modules",
