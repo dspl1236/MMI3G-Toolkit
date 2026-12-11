@@ -261,6 +261,10 @@ This project builds on years of community research:
 - **[jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox)**: the MIB2-HIGH toolbox for newer VAG units (Tegra ARM + QNX 6.5). Different hardware, same GEM-screen approach
 - **[jilleb/mib1-toolbox](https://github.com/jilleb/mib1-toolbox)**: the MIB1-HIGH predecessor, closer in platform to the MMI 3G+
 
+## Support
+
+The tools are free and stay free. If one saved you a trip to the dealer, you can [leave a tip](https://hausofdub.com/products/buy-us-a-coffee/).
+
 ## Disclaimer
 
 The modules write only to the unit's writable storage (the `efs-system` and `efs-persist` flash areas, `/HBpersistence` and the hard disk), never to the boot image, and every change can be undone. The firmware tools in `tools/` do build modified firmware images; flashing one is at your own risk. **Use this toolkit at your own risk.** No warranty is expressed or implied. This project is not affiliated with Audi, Volkswagen or Harman Becker.
