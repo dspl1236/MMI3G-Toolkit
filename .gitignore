@@ -7,3 +7,6 @@ modules/per3-reader/build-jar/
 tools/qnx_ifs_compress
 tools/qnx_ifs_decompress
 tools/qnx_inflator
+
+# Private MMI backups (passwd, shadow, keys, address book)
+/Allroad MMI backups/

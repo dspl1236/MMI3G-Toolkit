@@ -1,0 +1,16 @@
+{
+    "name": "wifi-binaries",
+    "version": "0.1.0",
+    "description": "Copies the factory files wifi-sta checks (devnp-mv8688uap.so, dhcp.client, dhcp-up) to the card with their cksum and QNX build info, so a firmware wifi-sta does not know yet can be compared with the reviewed builds. Read only on the unit.",
+    "author": "nbradford",
+    "status": "alpha",
+    "compatible": ["MMI3G+", "RNS-850"],
+    "standalone": true,
+    "run_script": "wifi_binaries.sh",
+    "exit_code_reports_failure": true,
+    "installs_to_flash": false,
+    "scripts": [
+        "wifi_binaries.sh - copy the uAP driver, dhcp.client and dhcp-up to var/wifi-binaries/<date>/ on the card, each verified by cksum, with `use -i` build info"
+    ],
+    "notes": "checksums.txt lists each file as '<cksum> <bytes> <unit path>', the form wifi-sta prints. An absent file is reported, not failed. The copies are factory Harman binaries: keep them for comparison, do not redistribute them."
+}

@@ -1,0 +1,16 @@
+{
+    "name": "ge-binaries",
+    "version": "0.1.1",
+    "description": "Copies the unit's Google Earth (GEMMI) files, libembeddedearth.so, gemmi_final and drivers.ini, to the card with their cksum, so the google-earth patch offsets can be checked against this firmware's build before anything is deployed. Runs ge_probe.sh too if it is on the card. Read only on the unit.",
+    "author": "nbradford",
+    "status": "alpha",
+    "compatible": ["MMI3G+", "RNS-850"],
+    "standalone": true,
+    "run_script": "ge_binaries.sh",
+    "exit_code_reports_failure": true,
+    "installs_to_flash": false,
+    "scripts": [
+        "ge_binaries.sh - copy /mnt/nav/gemmi and /mnt/efs-system/gemmi files to var/ge-binaries/<date>/<volume>/ on the card, each verified by cksum, with the network state; then run ge_probe.sh if present"
+    ],
+    "notes": "checksums.txt lists each file as '<cksum> <bytes> <unit path>'; copies go in one folder per volume (nav/, efs-system/). An absent folder is reported, not failed. The copies are factory binaries: keep them for comparison, do not redistribute them."
+}

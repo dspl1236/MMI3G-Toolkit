@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-07",
+    "generated": "2026-12-08",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -406,6 +406,35 @@
                 {
                     "path": "scripts/syslog.sh",
                     "size": 2153
+                }
+            ]
+        },
+        "ge-binaries": {
+            "status": "alpha",
+            "description": "Copies the unit's Google Earth (GEMMI) files, libembeddedearth.so, gemmi_final and drivers.ini, to the card with their cksum, so the google-earth patch offsets can be checked against this firmware's build before anything is deployed. Runs ge_probe.sh too if it is on the card. Read only on the unit.",
+            "standalone": true,
+            "run_script": "ge_binaries.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/ge-binaries",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 1093
+                },
+                {
+                    "path": "scripts/ge_binaries.sh",
+                    "size": 4079
                 }
             ]
         },
@@ -1108,6 +1137,36 @@
                 }
             ]
         },
+        "premod-backup": {
+            "status": "alpha",
+            "description": "Copies the unit files that mods change (lsd.sh, the GEM engdefs screens and /HBpersistence) to the card with a checksum list, so there is an independent copy to compare against or restore from. Read only on the unit.",
+            "standalone": true,
+            "run_script": "premod_backup.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/premod-backup",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G",
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 1214
+                },
+                {
+                    "path": "scripts/premod_backup.sh",
+                    "size": 4846
+                }
+            ]
+        },
         "quick-health": {
             "status": "alpha",
             "description": "A 20-second look at the unit: firmware, GEM, free space, the network (route, internet, name lookups) and the Wi-Fi client. Read only; writes only its report to the card.",
@@ -1282,6 +1341,35 @@
                 {
                     "path": "scripts/usb_net_run.sh",
                     "size": 5792
+                }
+            ]
+        },
+        "wifi-binaries": {
+            "status": "alpha",
+            "description": "Copies the factory files wifi-sta checks (devnp-mv8688uap.so, dhcp.client, dhcp-up) to the card with their cksum and QNX build info, so a firmware wifi-sta does not know yet can be compared with the reviewed builds. Read only on the unit.",
+            "standalone": true,
+            "run_script": "wifi_binaries.sh",
+            "artifact": null,
+            "payload_dirs": [],
+            "release_zip": null,
+            "release_assets": null,
+            "web_build": true,
+            "prebuilt_zip": null,
+            "script_dir": "/scripts/wifi-binaries",
+            "installs_to_flash": false,
+            "exit_code_reports_failure": true,
+            "compatible": [
+                "MMI3G+",
+                "RNS-850"
+            ],
+            "files": [
+                {
+                    "path": "module.json",
+                    "size": 968
+                },
+                {
+                    "path": "scripts/wifi_binaries.sh",
+                    "size": 3218
                 }
             ]
         },
