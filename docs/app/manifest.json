@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-08",
+    "generated": "2026-12-12",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1296,7 +1296,7 @@
         },
         "usb-net": {
             "status": "ready",
-            "description": "Universal ASIX USB-Ethernet for MMI3G+ / RNS-850. Ships a devn-asix driver that supports AX88772 / 772A / 772B / 772C (+ 88178 and Linksys/NetGear rebadges) by activating Harman's own AX88772B init path from later firmware. Brings up the link + telnet; 'lte' mode also sets DLinkReplacesPPP so the unit uses the USB adapter for online services. Loads from USB only — never modifies the read-only firmware.",
+            "description": "Universal ASIX USB-Ethernet for MMI3G+ / RNS-850. Ships a devn-asix driver that supports AX88772 / 772A / 772B / 772C (+ 88178 and Linksys/NetGear rebadges) by activating Harman's own AX88772B init path from later firmware. Brings up the link + telnet; 'lte' mode also sets DLinkReplacesPPP so the unit uses the USB adapter for online services; 'iris' is a fixed static profile for the Iris Wi-Fi dongle (10.42.0.2, gateway 10.42.0.1, DNS 1.1.1.1). Loads from USB only — never modifies the read-only firmware.",
             "standalone": true,
             "run_script": "usb_net_run.sh",
             "artifact": null,
@@ -1320,7 +1320,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 4245
+                    "size": 5389
                 },
                 {
                     "path": "bin/devn-asix-universal.so",
@@ -1336,11 +1336,11 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 2137
+                    "size": 2937
                 },
                 {
                     "path": "scripts/usb_net_run.sh",
-                    "size": 5792
+                    "size": 8609
                 }
             ]
         },

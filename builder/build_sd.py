@@ -1094,6 +1094,39 @@ def build_uninstall_sd(output_dir: str):
     print("restore scripts — see uninstall.sh output for details.")
 
 
+USB_NET_MODES = ('dhcp', 'static', 'lte', 'iris')
+
+
+def is_ipv4(value) -> bool:
+    parts = str(value).split('.')
+    return len(parts) == 4 and all(p.isdigit() and len(p) <= 3 and int(p) <= 255 for p in parts)
+
+
+def write_usb_net_options(output_dir: str, mode: str, ip: str = None, mask: str = None,
+                          gateway: str = None) -> str:
+    """Write usb-net/options ("mode=..."; static also "ip=", "mask=" and an
+    optional "gateway="), which usb_net_run.sh reads when it gets no mode
+    argument. The web builder writes the same file."""
+    if mode not in USB_NET_MODES:
+        raise ValueError(f"unknown usb-net mode {mode!r}")
+    lines = ["# usb-net options (made by build_sd.py)", f"mode={mode}"]
+    if mode == 'static':
+        ip = ip or '172.16.42.1'
+        mask = mask or '255.255.255.0'
+        for name, value in (('IP address', ip), ('netmask', mask), ('gateway', gateway)):
+            if value and not is_ipv4(value):
+                raise ValueError(f"usb-net {name} {value!r} is not an IPv4 address")
+        lines += [f"ip={ip}", f"mask={mask}"] + ([f"gateway={gateway}"] if gateway else [])
+    elif ip or mask or gateway:
+        raise ValueError("--usb-net-ip / --usb-net-mask / --usb-net-gateway need --usb-net-mode static")
+    path = os.path.join(output_dir, 'usb-net', 'options')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"  [OK] usb-net/options: {' '.join(lines[1:])}")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='MMI3G-Toolkit SD Card Builder',
@@ -1120,6 +1153,11 @@ Examples:
                         help='Build an SD card that removes all toolkit modules from the MMI')
     parser.add_argument('-o', '--output', default='./sdcard',
                         help='Output directory (default: ./sdcard)')
+    parser.add_argument('--usb-net-mode', choices=USB_NET_MODES,
+                        help='usb-net addressing (default dhcp): written to usb-net/options on the card')
+    parser.add_argument('--usb-net-ip', help='usb-net static: IP address (default 172.16.42.1)')
+    parser.add_argument('--usb-net-mask', help='usb-net static: netmask (default 255.255.255.0)')
+    parser.add_argument('--usb-net-gateway', help='usb-net static: gateway, for internet (default none)')
 
     args = parser.parse_args()
 
@@ -1183,7 +1221,18 @@ Examples:
             print(f"  {prereq} (required by {dependent})")
         print()
 
+    statics = (args.usb_net_ip, args.usb_net_mask, args.usb_net_gateway)
+    if any(statics) and args.usb_net_mode != 'static':
+        print("[ERROR] --usb-net-ip / --usb-net-mask / --usb-net-gateway need --usb-net-mode static")
+        sys.exit(1)
+    for name, value in zip(('--usb-net-ip', '--usb-net-mask', '--usb-net-gateway'), statics):
+        if value and not is_ipv4(value):
+            print(f"[ERROR] {name} {value!r} is not an IPv4 address")
+            sys.exit(1)
+
     build_sd(selected, available, args.output)
+    if args.usb_net_mode and args.usb_net_mode != 'dhcp' and 'usb-net' in selected:
+        write_usb_net_options(args.output, args.usb_net_mode, *statics)
 
 
 if __name__ == '__main__':
