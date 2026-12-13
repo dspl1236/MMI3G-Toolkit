@@ -20,7 +20,9 @@ match **activated**. One driver now covers:
 
 ## Modes
 - **dhcp** — address from your router/switch (default).
-- **static** — `172.16.42.1/24`, direct cable to a PC.
+- **static** — your own IP address, netmask and an optional gateway (default `172.16.42.1/24` with no
+  gateway, for a direct cable to a PC). With a gateway the unit also gets a default route and uses the
+  gateway for DNS (`8.8.8.8` as the fallback).
 - **lte** — DHCP **+** sets `DLinkReplacesPPP` so the unit uses the USB adapter for **online
   services** (replacing the dead internal 3G modem — the DrGER2 LTE use case, on a driver that
   also handles 772B/C). Reboot after for it to take effect.
@@ -28,8 +30,9 @@ match **activated**. One driver now covers:
   DNS `1.1.1.1` (see [Wi-Fi bridges](#wi-fi-bridges)).
 
 Pick the mode under **Settings** in the web builder, or with `--usb-net-mode` in
-`builder/build_sd.py`. Either writes `usb-net/options` (`mode=static`, ...) to the card; with no
-file the stick uses **dhcp**.
+`builder/build_sd.py` (static: `--usb-net-ip`, `--usb-net-mask`, `--usb-net-gateway`). Either writes
+`usb-net/options` (`mode=static`, `ip=...`) to the card; with no file the stick uses **dhcp**. A value
+that isn't a valid address falls back to the default, and the log says so.
 
 ## Brick-safe
 Loaded from the USB stick into the running io-net (`mount -T io-net /tmp/...`) — the read-only

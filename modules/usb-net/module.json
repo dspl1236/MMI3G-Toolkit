@@ -24,11 +24,14 @@
             "default": "dhcp",
             "values": [
                 {"value": "dhcp", "label": "DHCP — from your router/switch"},
-                {"value": "static", "label": "Static 172.16.42.1 — direct cable to a PC"},
+                {"value": "static", "label": "Static — your own address (172.16.42.1 for a direct cable to a PC)"},
                 {"value": "lte", "label": "LTE/online services — DHCP + DLinkReplacesPPP"},
                 {"value": "iris", "label": "Iris (Wi-Fi dongle): 10.42.0.2 / gw 10.42.0.1 / DNS 1.1.1.1"}
             ]
-        }
+        },
+        "ip": {"label": "IP address", "type": "text", "default": "172.16.42.1", "placeholder": "192.168.0.95", "check": "ipv4", "show_when": {"mode": ["static"]}},
+        "mask": {"label": "Netmask", "type": "text", "default": "255.255.255.0", "check": "ipv4", "show_when": {"mode": ["static"]}},
+        "gateway": {"label": "Gateway (your router, for internet)", "type": "text", "default": "", "placeholder": "empty = local network only", "check": "ipv4-optional", "show_when": {"mode": ["static"]}}
     },
     "notes": "Validated on a Porsche PCM 3.1 (issue #7); MMI3G+/RNS-850 use the same QNX 6.3 io-net SH4 driver ABI and the driver is itself from MMI3G+ MU9498 firmware, so it is expected to work — pending an Audi/VW bench confirmation. Supersedes the lte-setup module (now deprecated): its old AX88772B/D overrides never worked on io-net.",
     "uninstall": {"note": "the LAN-mode flag /HBpersistence/DLinkReplacesPPP from its lte mode stays (DrGER's LTE set-up and wifi-sta use it too)"}

@@ -852,7 +852,7 @@ function checkCardShareText(summary) {
   return redactForShare(out.join("\n")) + "\n";
 }
 
-async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNetMode) {
+async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNet) {
   overrides = overrides || {};
   onProgress && onProgress("Loading manifest...", 0);
   const manifest = await fetchJson(MANIFEST_URL + "?t=" + Date.now());  // cache-bust: always fresh
@@ -1066,8 +1066,8 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNetM
   }
 
   // --- usb-net addressing (usb-net/options; no file means dhcp) ---
-  if (selected.includes("usb-net") && usbNetMode && usbNetMode !== "dhcp") {
-    files.push({ path: "usb-net/options", bytes: new TextEncoder().encode(renderUsbNetOptions(usbNetMode)) });
+  if (selected.includes("usb-net") && usbNet && usbNet.mode !== "dhcp") {
+    files.push({ path: "usb-net/options", bytes: new TextEncoder().encode(renderUsbNetOptions(usbNet)) });
   }
 
   // Deduplicate: later entries (release_zip) override earlier ones (manifest)
@@ -1500,23 +1500,61 @@ function ResearchOptions({ picks, setPicks }) {
 // usb-net addressing, as usb_net_run.sh reads "mode=" from usb-net/options.
 const USB_NET_MODES = [
   { value: "dhcp", label: "DHCP: from your router or switch" },
-  { value: "static", label: "Static 172.16.42.1: direct cable to a PC" },
+  { value: "static", label: "Static: your own address (172.16.42.1 for a direct cable to a PC)" },
   { value: "lte", label: "LTE / online services: DHCP + DLinkReplacesPPP (restart after)" },
   { value: "iris", label: "Iris (Wi-Fi dongle): 10.42.0.2 / gw 10.42.0.1 / DNS 1.1.1.1" },
 ];
 
-function renderUsbNetOptions(mode) {
-  if (!USB_NET_MODES.some((m) => m.value === mode)) throw new Error("usb-net: unknown mode " + mode);
-  return "# usb-net options (made by the web builder)\nmode=" + mode + "\n";
+function usbNetIpv4(v) {
+  const parts = String(v).split(".");
+  return parts.length === 4 && parts.every((p) => /^[0-9]{1,3}$/.test(p) && Number(p) <= 255);
 }
 
-function UsbNetOptions({ mode, setMode }) {
+// What the static fields still need: { ip, mask, gw } messages and the panel list.
+function usbNetFormState(net) {
+  const f = { ip: null, mask: null, gw: null, issues: [] };
+  if (!net || net.mode !== "static") return f;
+  if (!usbNetIpv4((net.ip || "").trim())) f.ip = "Enter an IPv4 address, like 192.168.0.95";
+  if (!usbNetIpv4((net.mask || "").trim())) f.mask = "Enter a netmask, like 255.255.255.0";
+  const gw = (net.gw || "").trim();
+  if (gw && !usbNetIpv4(gw)) f.gw = "Enter an IPv4 address, or leave it empty";
+  [["IP address", f.ip], ["netmask", f.mask], ["gateway", f.gw]].forEach(([n, t]) => { if (t) f.issues.push("USB Ethernet " + n + ": " + t.charAt(0).toLowerCase() + t.slice(1)); });
+  return f;
+}
+
+// usb-net/options, as usb_net_run.sh reads it (mode=, and for static ip= mask= gateway=).
+function renderUsbNetOptions(net) {
+  const n = typeof net === "string" ? { mode: net } : (net || {});
+  if (!USB_NET_MODES.some((m) => m.value === n.mode)) throw new Error("usb-net: unknown mode " + n.mode);
+  const out = ["# usb-net options (made by the web builder)", "mode=" + n.mode];
+  if (n.mode === "static") {
+    const f = usbNetFormState(n);
+    if (f.issues.length) throw new Error(f.issues[0]);
+    out.push("ip=" + n.ip.trim(), "mask=" + n.mask.trim());
+    if ((n.gw || "").trim()) out.push("gateway=" + n.gw.trim());
+  }
+  return out.join("\n") + "\n";
+}
+
+function UsbNetOptions({ net, setNet, form, showErrors }) {
+  const field = (key, id, label, placeholder) => h("div", { style: { marginTop: 8 } },
+    h("label", { className: "caps", htmlFor: id, style: { display: "block", marginBottom: 6 } }, label),
+    h("input", { id, type: "text", className: "field" + (showErrors && form[key] ? " bad" : ""), placeholder,
+      value: net[key], spellCheck: false, autoComplete: "off", autoCapitalize: "off", inputMode: "decimal",
+      onChange: (e) => { const v = e.target.value; setNet((o) => ({ ...o, [key]: v })); } }),
+    showErrors && form[key] && h("div", { className: "err" }, form[key]));
   return h("div", { className: "opts" },
     h("div", { className: "opt-h" }, "Addressing"),
     USB_NET_MODES.map((m) => h("label", { key: m.value, className: "tickrow" },
-      h("input", { type: "radio", name: "usb-net-mode", checked: mode === m.value, onChange: () => setMode(m.value) }),
+      h("input", { type: "radio", name: "usb-net-mode", checked: net.mode === m.value, onChange: () => setNet((o) => ({ ...o, mode: m.value })) }),
       h("span", null, m.label))),
-    mode === "iris" && h("p", { className: "small", style: { marginTop: 6 } },
+    net.mode === "static" && h("div", null,
+      field("ip", "usb-net-ip", "IP address", "192.168.0.95"),
+      field("mask", "usb-net-mask", "Netmask", "255.255.255.0"),
+      field("gw", "usb-net-gw", "Gateway (your router, for internet)", "empty = local network only"),
+      h("div", { className: "muted small", style: { marginTop: 4 } },
+        "With a gateway the unit also gets a default route and uses the gateway for DNS (8.8.8.8 as the fallback).")),
+    net.mode === "iris" && h("p", { className: "small", style: { marginTop: 6 } },
       "For the Iris Wi-Fi dongle (",
       h("a", { href: "https://pages.hausofdub.com/dspl1236/Iris-AirASIX/", target: "_blank", rel: "noopener" }, "installer"), ", ",
       h("a", { href: "https://pages.hausofdub.com/dspl1236/Iris-AirASIX/guide.html", target: "_blank", rel: "noopener" }, "user guide"), ", ",
@@ -1737,7 +1775,7 @@ function App() {
   const [geMethod, setGeMethod] = useState("oncar");
   const [geWrappers, setGeWrappers] = useState(false);
   const [researchPicks, setResearchPicks] = useState(["gemmi-dump", "jvm-extract"]);
-  const [usbNetMode, setUsbNetMode] = useState("dhcp");
+  const [usbNet, setUsbNet] = useState({ mode: "dhcp", ip: "172.16.42.1", mask: "255.255.255.0", gw: "" });
   const [wifi, setWifi] = useState({
     nets: [{ id: 1, ssid: "", pass: "" }], nextId: 2, keep: false, cleared: false,
     join: true, ping: true, telnet: false, extra: "", advanced: false, check: false,
@@ -1833,7 +1871,8 @@ function App() {
     }
     if (item.key === "research") return modsOf(item).map((m) => m.name).join(", ");
     if (item.key === "usb-net") {
-      const m = USB_NET_MODES.find((x) => x.value === usbNetMode);
+      if (usbNet.mode === "static") return "Static " + usbNet.ip.trim() + (usbNet.gw.trim() ? " \u00b7 gw " + usbNet.gw.trim() : "");
+      const m = USB_NET_MODES.find((x) => x.value === usbNet.mode);
       return m ? m.label.split(":")[0] : "";
     }
     return "";
@@ -1865,6 +1904,8 @@ function App() {
   const wifiForm = wifiFormState(wifi);
   const issues = [];
   if (selected.has("wifi-sta")) wifiForm.issues.forEach((t) => issues.push({ key: "wifi-sta", text: t }));
+  const usbNetForm = usbNetFormState(usbNet);
+  if (selected.has("usb-net")) usbNetForm.issues.forEach((t) => issues.push({ key: "usb-net", text: t }));
   const panelItems = CATALOG_ITEMS.filter(isOn);
   const estimate = manifest ? estimateCardBytes([...selected], manifest) : null;
   const sizeText = estimate != null ? "about " + formatMB(estimate) : (manifestFailed ? "size unknown" : "working out the size");
@@ -1893,7 +1934,7 @@ function App() {
     try {
       const bundle = await buildSdBundle([...selected], (label, pct) => {
         setBuildProgress({ label, pct });
-      }, { "google-earth": geScript }, wifiFiles, usbNetMode);
+      }, { "google-earth": geScript }, wifiFiles, usbNet);
       const totalBytes = bundle.files.reduce((n, f) => n + f.bytes.length, 0);
       setBuildStats({ fileCount: bundle.files.filter(f => !f.path.endsWith("/.keep")).length, totalBytes });
       return bundle;
@@ -1997,7 +2038,9 @@ function App() {
   const repoUrl = "https://github.com/dspl1236/MMI3G-Toolkit";
   const chromium = typeof window !== "undefined" && "showDirectoryPicker" in window;
   const cliCommand = "python builder/build_sd.py" + [...selected].map(id => " -m " + id).join("") +
-    (selected.has("usb-net") && usbNetMode !== "dhcp" ? " --usb-net-mode " + usbNetMode : "") + " -o F:\\";
+    (selected.has("usb-net") && usbNet.mode !== "dhcp" ? " --usb-net-mode " + usbNet.mode : "") +
+    (selected.has("usb-net") && usbNet.mode === "static" ? " --usb-net-ip " + usbNet.ip.trim() + " --usb-net-mask " + usbNet.mask.trim() +
+      (usbNet.gw.trim() ? " --usb-net-gateway " + usbNet.gw.trim() : "") : "") + " -o F:\\";
   const pw = MMI_W * PREVIEW_SCALE;
   const ph = MMI_H * PREVIEW_SCALE;
   const building = buildState === "building";
@@ -2052,7 +2095,7 @@ function App() {
       wrappers: geWrappers, setWrappers: changeGeWrappers, platforms, modelLabel: modelInfo.label });
     if (item.key === "research") return h(ResearchOptions, { picks: researchPicks, setPicks: changeResearch });
     if (item.key === "wifi-sta") return h(WifiOptions, { wifi, setWifi, form: wifiForm, showErrors: showIssues });
-    if (item.key === "usb-net") return h(UsbNetOptions, { mode: usbNetMode, setMode: setUsbNetMode });
+    if (item.key === "usb-net") return h(UsbNetOptions, { net: usbNet, setNet: setUsbNet, form: usbNetForm, showErrors: showIssues });
     return null;
   };
 

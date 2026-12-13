@@ -1320,7 +1320,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 5040
+                    "size": 5389
                 },
                 {
                     "path": "bin/devn-asix-universal.so",
@@ -1336,11 +1336,11 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 2408
+                    "size": 2937
                 },
                 {
                     "path": "scripts/usb_net_run.sh",
-                    "size": 7009
+                    "size": 8609
                 }
             ]
         },

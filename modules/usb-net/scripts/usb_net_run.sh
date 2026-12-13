@@ -12,13 +12,16 @@
 #
 # Modes:
 #   dhcp    — DHCP from your router/switch (default)
-#   static  — 172.16.42.1/24 (direct cable to a PC)
+#   static  — your address, netmask and optional gateway (default
+#             172.16.42.1/24, no gateway: direct cable to a PC); with a
+#             gateway it also sets the default route and DNS
 #   lte     — DHCP + DNS + DLinkReplacesPPP (use the USB adapter for
 #             Audi/VW online services instead of the dead 3G modem)
 #   iris    — static for the Iris Wi-Fi dongle: 10.42.0.2/24, gateway
 #             10.42.0.1, DNS 1.1.1.1 (Iris has no DNS server of its own)
 # The mode is the 2nd argument, else "mode=" in usb-net/options on the card
-# (the web builder writes it), else dhcp.
+# (the web builder writes it), else dhcp. Static takes IP / MASK / GATEWAY
+# from arguments 3-5, else ip= / mask= / gateway= in the same file.
 #   github.com/dspl1236/MMI3G-Toolkit
 # ============================================================
 DRV="devn-asix-universal.so"
@@ -33,6 +36,34 @@ case "$MODE" in
     *) MODE=dhcp ;;
 esac
 
+# is_ipv4 A: four dot-separated numbers 0-255
+is_ipv4() {
+    case "$1" in ""|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+    o_ifs=$IFS; IFS=.; set -- $1; IFS=$o_ifs
+    [ $# -eq 4 ] || return 1
+    for o in "$@"; do
+        [ ${#o} -le 3 ] && [ "$o" -le 255 ] || return 1
+    done
+    return 0
+}
+opt() {    # opt NAME: the value of NAME= in the options file
+    [ -f "$OPTS" ] && sed -n "s/^$1=\([0-9.]*\).*/\1/p" "$OPTS" | sed 1q
+}
+STATIC_IP="$3";   [ -z "$STATIC_IP" ] && STATIC_IP=$(opt ip)
+STATIC_MASK="$4"; [ -z "$STATIC_MASK" ] && STATIC_MASK=$(opt mask)
+STATIC_GW="$5";   [ -z "$STATIC_GW" ] && STATIC_GW=$(opt gateway)
+OPT_NOTE=""
+is_ipv4 "$STATIC_IP" || { [ -n "$STATIC_IP" ] && OPT_NOTE="$OPT_NOTE ip '$STATIC_IP' not valid;"; STATIC_IP=172.16.42.1; }
+is_ipv4 "$STATIC_MASK" || { [ -n "$STATIC_MASK" ] && OPT_NOTE="$OPT_NOTE mask '$STATIC_MASK' not valid;"; STATIC_MASK=255.255.255.0; }
+[ -z "$STATIC_GW" ] || is_ipv4 "$STATIC_GW" || { OPT_NOTE="$OPT_NOTE gateway '$STATIC_GW' not valid;"; STATIC_GW=""; }
+DNS=""    # empty: the gateway, then 8.8.8.8
+if [ "$MODE" = "iris" ]; then
+    # Iris (a Wi-Fi-to-USB dongle, an AX88772 to the unit): its car side is
+    # fixed at 10.42.0.1/24 and its remote telnet forward goes to .2. It has
+    # no DNS server of its own, so DNS must not point at 10.42.0.1.
+    STATIC_IP=10.42.0.2; STATIC_MASK=255.255.255.0; STATIC_GW=10.42.0.1; DNS=1.1.1.1
+fi
+
 DRVPATH=""
 for c in "${USBROOT}/${DRV}" "${USBROOT}/scripts/USBNet/${DRV}" "${USBROOT}/bin/${DRV}"; do
     [ -f "$c" ] && DRVPATH="$c" && break
@@ -44,6 +75,7 @@ TMPD=/tmp; [ -d /fs/tmpfs ] && TMPD=/fs/tmpfs
 
 echo "MMI3G-Toolkit usb-net (universal) — $(date 2>/dev/null)" > "$LOG"
 echo "driver=$DRVPATH  mode=$MODE" >> "$LOG"
+[ -n "$OPT_NOTE" ] && echo "[WARN] options:$OPT_NOTE the default is used instead" >> "$LOG"
 if [ -z "$DRVPATH" ]; then echo "[ERR] ${DRV} not found on USB" >> "$LOG"; exit 1; fi
 
 # --- load the driver from a writable path (RO firmware untouched) ---
@@ -69,18 +101,18 @@ echo "[..] interface=${IFACE:-NONE}" >> "$LOG"
 
 # --- address ---
 if [ -n "$IFACE" ]; then
-    if [ "$MODE" = "static" ]; then
-        ifconfig "$IFACE" 172.16.42.1 netmask 255.255.255.0 up
-        echo "[..] static 172.16.42.1/24" >> "$LOG"
-    elif [ "$MODE" = "iris" ]; then
-        # Iris (a Wi-Fi-to-USB dongle, an AX88772 to the unit): its car side is
-        # fixed at 10.42.0.1/24 and its remote telnet forward goes to .2. It has
-        # no DNS server of its own, so DNS must not point at 10.42.0.1.
-        ifconfig "$IFACE" 10.42.0.2 netmask 255.255.255.0 up
-        route -n show 2>/dev/null | grep -q "^default" || route add default 10.42.0.1 >> "$LOG" 2>&1
-        { echo "nameserver 1.1.1.1"; echo "nameserver 8.8.8.8"; } > /dev/shmem/mmi_resolv.conf
-        grep -q nameserver /etc/resolv.conf 2>/dev/null || ln -sP /dev/shmem/mmi_resolv.conf /etc/resolv.conf >> "$LOG" 2>&1
-        echo "[..] iris: static 10.42.0.2/24, gateway 10.42.0.1, DNS 1.1.1.1 + 8.8.8.8" >> "$LOG"
+    if [ "$MODE" = "static" ] || [ "$MODE" = "iris" ]; then
+        ifconfig "$IFACE" "$STATIC_IP" netmask "$STATIC_MASK" up
+        echo "[..] $MODE: static $STATIC_IP/$STATIC_MASK" >> "$LOG"
+        if [ -n "$STATIC_GW" ]; then
+            N="${DNS:-$STATIC_GW}"
+            route -n show 2>/dev/null | grep -q "^default" || route add default "$STATIC_GW" >> "$LOG" 2>&1
+            { echo "nameserver $N"; echo "nameserver 8.8.8.8"; } > /dev/shmem/mmi_resolv.conf
+            grep -q nameserver /etc/resolv.conf 2>/dev/null || ln -sP /dev/shmem/mmi_resolv.conf /etc/resolv.conf >> "$LOG" 2>&1
+            echo "[..] internet: via $STATIC_GW (DNS $N, 8.8.8.8)" >> "$LOG"
+        else
+            echo "[..] no gateway: local network only" >> "$LOG"
+        fi
     else
         dhcp.client -i "$IFACE" >> "$LOG" 2>&1 &
         sleep 6
