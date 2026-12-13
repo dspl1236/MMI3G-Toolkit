@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-12",
+    "generated": "2026-12-13",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1398,15 +1398,15 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 14480
+                    "size": 14772
                 },
                 {
                     "path": "module.json",
-                    "size": 3280
+                    "size": 3389
                 },
                 {
                     "path": "payload/CKSUMS",
-                    "size": 853
+                    "size": 851
                 },
                 {
                     "path": "payload/LICENSES/GPL-2.0.txt",
@@ -1434,7 +1434,7 @@
                 },
                 {
                     "path": "payload/SOURCES.md",
-                    "size": 4779
+                    "size": 4987
                 },
                 {
                     "path": "payload/WifiClient.esd",
@@ -1498,11 +1498,11 @@
                 },
                 {
                     "path": "payload/sta-install.sh",
-                    "size": 20381
+                    "size": 20410
                 },
                 {
                     "path": "payload/sta-mode.sh",
-                    "size": 56708
+                    "size": 56854
                 },
                 {
                     "path": "payload/wpa_supplicant",
@@ -1510,7 +1510,7 @@
                 },
                 {
                     "path": "scripts/wifi_sta_run.sh",
-                    "size": 20508
+                    "size": 20931
                 },
                 {
                     "path": "source/README.md",

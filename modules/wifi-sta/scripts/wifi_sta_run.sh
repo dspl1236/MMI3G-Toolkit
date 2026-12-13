@@ -85,12 +85,16 @@ dhcp_client_sum='263280565 57048'
 #   HN+_US_AU3G_P0925 (A4 allroad B8.5): zeroed sums from the unit, issue #67
 #   HN+R_US_AU_K1500_R (S8 D4): the one page-aligned load address that gives
 #     the unit's sums, issue #68
+#   HN+_EU_AU3G_K0942_3 (MU9498, hardware 61; A4 B8.5): the validated driver,
+#     and a dhcp.client whose zeroed sum the reporter checked in the update
+#     package; one page-aligned load address (0x9212000) gives it, issue #73
 driver_sum_rns850='1434548109 93538'
 dhcp_client_sum_rns850='3280025194 57048'
 driver_sum_p0925='2405312637 93538'
 dhcp_client_sum_p0925='2255460373 57048'
 driver_sum_k1500='2573875103 93538'
 dhcp_client_sum_k1500='2147969585 57048'
+dhcp_client_sum_au3g_k0942='2980891007 57048'
 dhcp_up=/etc/dhcp/dhcp-up
 dhcp_up_sum='3046797907 6292'
 # DrGER's LTE dhcp-up (20230218), which many 3G+ units run instead; it gives a
@@ -176,7 +180,7 @@ check_unit() {
         *) fail "$driver is $(sum_of "$driver"), not the $driver_sum the station was validated with nor another firmware's build of it this module knows; this firmware is not supported, nothing was changed" ;;
     esac
     case "$(sum_of "$dhcp_client")" in
-        "$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500") ;;
+        "$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500"|"$dhcp_client_sum_au3g_k0942") ;;
         *) fail "$dhcp_client is $(sum_of "$dhcp_client"), not the $dhcp_client_sum the station was validated with nor another firmware's build of it this module knows; this firmware is not supported, nothing was changed" ;;
     esac
     case "$(sum_of "$dhcp_up")" in
@@ -218,6 +222,7 @@ check_only() {
         "$dhcp_client_sum_rns850") chk_ok "$dhcp_client is the RNS-850's build of the validated one" ;;
         "$dhcp_client_sum_p0925") chk_ok "$dhcp_client is P0925's build of the validated one" ;;
         "$dhcp_client_sum_k1500") chk_ok "$dhcp_client is K1500's build of the validated one" ;;
+        "$dhcp_client_sum_au3g_k0942") chk_ok "$dhcp_client is HN+_EU_AU3G_K0942_3's build of the validated one" ;;
         *) chk_no "$dhcp_client is $(sum_of "$dhcp_client"), one this module does not know" ;;
     esac
     case "$(sum_of "$dhcp_up")" in
