@@ -24,6 +24,12 @@ match **activated**. One driver now covers:
 - **lte** — DHCP **+** sets `DLinkReplacesPPP` so the unit uses the USB adapter for **online
   services** (replacing the dead internal 3G modem — the DrGER2 LTE use case, on a driver that
   also handles 772B/C). Reboot after for it to take effect.
+- **iris** — a fixed static profile for the Iris Wi-Fi dongle: `10.42.0.2/24`, gateway `10.42.0.1`,
+  DNS `1.1.1.1` (see [Wi-Fi bridges](#wi-fi-bridges)).
+
+Pick the mode under **Settings** in the web builder, or with `--usb-net-mode` in
+`builder/build_sd.py`. Either writes `usb-net/options` (`mode=static`, ...) to the card; with no
+file the stick uses **dhcp**.
 
 ## Brick-safe
 Loaded from the USB stick into the running io-net (`mount -T io-net /tmp/...`) — the read-only
@@ -57,6 +63,12 @@ any adapter: the unit's own driver already knows that ID. Use **lte** mode so on
 differs from the network it joins. No Wi-Fi bridge has been tested in a car yet.
 
 One such bridge is **Iris-AirASIX**, an ESP32-S3 dongle (car side `10.42.0.1/24`, so the unit gets `10.42.0.2`): [web installer](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/) (Chrome or Edge on a computer), [user guide](https://pages.hausofdub.com/dspl1236/Iris-AirASIX/guide.html) and [source](https://github.com/dspl1236/Iris-AirASIX). It works as a USB network adapter on a PC.
+
+The **iris** mode sets that fixed address: `10.42.0.2/24` with Iris as the gateway (`10.42.0.1`) and
+`1.1.1.1` for DNS, as Iris has no DNS server of its own (`8.8.8.8` is the fallback). The fixed `.2` also
+keeps Iris's remote telnet forward working. For Audi connect through Iris, use **lte** instead: Iris's
+DHCP hands out the same address and DNS. Iris has run online in a Porsche PCM 3.1; it is not tested in
+an MMI 3G+ yet.
 
 ## Status
 **Beta.** Validated on a Porsche PCM 3.1 (PCM-Forge issue #7). MMI3G+/RNS-850 use the same

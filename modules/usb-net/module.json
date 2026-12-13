@@ -1,7 +1,7 @@
 {
     "name": "usb-net",
-    "version": "1.1.0",
-    "description": "Universal ASIX USB-Ethernet for MMI3G+ / RNS-850. Ships a devn-asix driver that supports AX88772 / 772A / 772B / 772C (+ 88178 and Linksys/NetGear rebadges) by activating Harman's own AX88772B init path from later firmware. Brings up the link + telnet; 'lte' mode also sets DLinkReplacesPPP so the unit uses the USB adapter for online services. Loads from USB only — never modifies the read-only firmware.",
+    "version": "1.2.0",
+    "description": "Universal ASIX USB-Ethernet for MMI3G+ / RNS-850. Ships a devn-asix driver that supports AX88772 / 772A / 772B / 772C (+ 88178 and Linksys/NetGear rebadges) by activating Harman's own AX88772B init path from later firmware. Brings up the link + telnet; 'lte' mode also sets DLinkReplacesPPP so the unit uses the USB adapter for online services; 'iris' is a fixed static profile for the Iris Wi-Fi dongle (10.42.0.2, gateway 10.42.0.1, DNS 1.1.1.1). Loads from USB only — never modifies the read-only firmware.",
     "author": "dspl1236",
     "status": "ready",
     "compatible": ["MMI3G+", "RNS-850"],
@@ -10,7 +10,7 @@
     "script_dir": "/scripts/USBNet",
     "payload_dirs": [{"source": "bin", "target": "bin"}],
     "scripts": [
-        "usb_net_run.sh - load universal ASIX driver, bring up link, telnet; modes dhcp/static/lte; nettest internet check, nettest + fetch in RAM for the session"
+        "usb_net_run.sh - load universal ASIX driver, bring up link, telnet; modes dhcp/static/lte/iris (2nd argument or mode= in usb-net/options on the card); nettest internet check, nettest + fetch in RAM for the session"
     ],
     "hardware": {
         "adapter": "Any ASIX AX88772 / 772A / 772B / 772C USB-Ethernet (modern cheap 772B/C now supported)",
@@ -25,7 +25,8 @@
             "values": [
                 {"value": "dhcp", "label": "DHCP — from your router/switch"},
                 {"value": "static", "label": "Static 172.16.42.1 — direct cable to a PC"},
-                {"value": "lte", "label": "LTE/online services — DHCP + DLinkReplacesPPP"}
+                {"value": "lte", "label": "LTE/online services — DHCP + DLinkReplacesPPP"},
+                {"value": "iris", "label": "Iris (Wi-Fi dongle): 10.42.0.2 / gw 10.42.0.1 / DNS 1.1.1.1"}
             ]
         }
     },

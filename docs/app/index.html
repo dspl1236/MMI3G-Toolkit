@@ -852,7 +852,7 @@ function checkCardShareText(summary) {
   return redactForShare(out.join("\n")) + "\n";
 }
 
-async function buildSdBundle(selected, onProgress, overrides, wifiFiles) {
+async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNetMode) {
   overrides = overrides || {};
   onProgress && onProgress("Loading manifest...", 0);
   const manifest = await fetchJson(MANIFEST_URL + "?t=" + Date.now());  // cache-bust: always fresh
@@ -1063,6 +1063,11 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles) {
     if (wifiFiles.options) {
       files.push({ path: "wifi-sta/options", bytes: new TextEncoder().encode(wifiFiles.options) });
     }
+  }
+
+  // --- usb-net addressing (usb-net/options; no file means dhcp) ---
+  if (selected.includes("usb-net") && usbNetMode && usbNetMode !== "dhcp") {
+    files.push({ path: "usb-net/options", bytes: new TextEncoder().encode(renderUsbNetOptions(usbNetMode)) });
   }
 
   // Deduplicate: later entries (release_zip) override earlier ones (manifest)
@@ -1357,7 +1362,7 @@ const CATALOG_ITEMS = (() => {
   }
   return items;
 })();
-const ITEMS_WITH_SETTINGS = new Set(["ge", "research", "wifi-sta"]);
+const ITEMS_WITH_SETTINGS = new Set(["ge", "research", "wifi-sta", "usb-net"]);
 
 function withPrereqs(s) {
   MODULES_DISPLAY.forEach(m => { if (s.has(m.id) && m.prereq && !s.has(m.prereq)) s.add(m.prereq); });
@@ -1489,6 +1494,36 @@ function ResearchOptions({ picks, setPicks }) {
           onChange: (e) => setPicks(e.target.checked ? members.filter((x) => x === id || picks.includes(x)) : picks.filter((x) => x !== id)) }),
         h("span", null, m.name, h("span", { className: "muted small" }, " \u00b7 " + m.desc)));
     })
+  );
+}
+
+// usb-net addressing, as usb_net_run.sh reads "mode=" from usb-net/options.
+const USB_NET_MODES = [
+  { value: "dhcp", label: "DHCP: from your router or switch" },
+  { value: "static", label: "Static 172.16.42.1: direct cable to a PC" },
+  { value: "lte", label: "LTE / online services: DHCP + DLinkReplacesPPP (restart after)" },
+  { value: "iris", label: "Iris (Wi-Fi dongle): 10.42.0.2 / gw 10.42.0.1 / DNS 1.1.1.1" },
+];
+
+function renderUsbNetOptions(mode) {
+  if (!USB_NET_MODES.some((m) => m.value === mode)) throw new Error("usb-net: unknown mode " + mode);
+  return "# usb-net options (made by the web builder)\nmode=" + mode + "\n";
+}
+
+function UsbNetOptions({ mode, setMode }) {
+  return h("div", { className: "opts" },
+    h("div", { className: "opt-h" }, "Addressing"),
+    USB_NET_MODES.map((m) => h("label", { key: m.value, className: "tickrow" },
+      h("input", { type: "radio", name: "usb-net-mode", checked: mode === m.value, onChange: () => setMode(m.value) }),
+      h("span", null, m.label))),
+    mode === "iris" && h("p", { className: "small", style: { marginTop: 6 } },
+      "For the Iris Wi-Fi dongle (",
+      h("a", { href: "https://pages.hausofdub.com/dspl1236/Iris-AirASIX/", target: "_blank", rel: "noopener" }, "installer"), ", ",
+      h("a", { href: "https://pages.hausofdub.com/dspl1236/Iris-AirASIX/guide.html", target: "_blank", rel: "noopener" }, "user guide"), ", ",
+      h("a", { href: "https://github.com/dspl1236/Iris-AirASIX", target: "_blank", rel: "noopener" }, "source"),
+      "): the unit takes 10.42.0.2 with Iris (10.42.0.1) as its gateway, and 1.1.1.1 for DNS (Iris has no DNS server of its own). " +
+      "For Audi connect through Iris, pick LTE instead: Iris's DHCP hands out the same address and DNS. " +
+      "Iris has run online in a PCM 3.1; it is not tested in an MMI 3G+ yet.")
   );
 }
 
@@ -1702,6 +1737,7 @@ function App() {
   const [geMethod, setGeMethod] = useState("oncar");
   const [geWrappers, setGeWrappers] = useState(false);
   const [researchPicks, setResearchPicks] = useState(["gemmi-dump", "jvm-extract"]);
+  const [usbNetMode, setUsbNetMode] = useState("dhcp");
   const [wifi, setWifi] = useState({
     nets: [{ id: 1, ssid: "", pass: "" }], nextId: 2, keep: false, cleared: false,
     join: true, ping: true, telnet: false, extra: "", advanced: false, check: false,
@@ -1796,6 +1832,10 @@ function App() {
       return m ? m.label : "";
     }
     if (item.key === "research") return modsOf(item).map((m) => m.name).join(", ");
+    if (item.key === "usb-net") {
+      const m = USB_NET_MODES.find((x) => x.value === usbNetMode);
+      return m ? m.label.split(":")[0] : "";
+    }
     return "";
   };
 
@@ -1853,7 +1893,7 @@ function App() {
     try {
       const bundle = await buildSdBundle([...selected], (label, pct) => {
         setBuildProgress({ label, pct });
-      }, { "google-earth": geScript }, wifiFiles);
+      }, { "google-earth": geScript }, wifiFiles, usbNetMode);
       const totalBytes = bundle.files.reduce((n, f) => n + f.bytes.length, 0);
       setBuildStats({ fileCount: bundle.files.filter(f => !f.path.endsWith("/.keep")).length, totalBytes });
       return bundle;
@@ -1956,7 +1996,8 @@ function App() {
 
   const repoUrl = "https://github.com/dspl1236/MMI3G-Toolkit";
   const chromium = typeof window !== "undefined" && "showDirectoryPicker" in window;
-  const cliCommand = "python builder/build_sd.py" + [...selected].map(id => " -m " + id).join("") + " -o F:\\";
+  const cliCommand = "python builder/build_sd.py" + [...selected].map(id => " -m " + id).join("") +
+    (selected.has("usb-net") && usbNetMode !== "dhcp" ? " --usb-net-mode " + usbNetMode : "") + " -o F:\\";
   const pw = MMI_W * PREVIEW_SCALE;
   const ph = MMI_H * PREVIEW_SCALE;
   const building = buildState === "building";
@@ -2011,6 +2052,7 @@ function App() {
       wrappers: geWrappers, setWrappers: changeGeWrappers, platforms, modelLabel: modelInfo.label });
     if (item.key === "research") return h(ResearchOptions, { picks: researchPicks, setPicks: changeResearch });
     if (item.key === "wifi-sta") return h(WifiOptions, { wifi, setWifi, form: wifiForm, showErrors: showIssues });
+    if (item.key === "usb-net") return h(UsbNetOptions, { mode: usbNetMode, setMode: setUsbNetMode });
     return null;
   };
 

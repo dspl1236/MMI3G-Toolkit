@@ -1094,6 +1094,22 @@ def build_uninstall_sd(output_dir: str):
     print("restore scripts — see uninstall.sh output for details.")
 
 
+USB_NET_MODES = ('dhcp', 'static', 'lte', 'iris')
+
+
+def write_usb_net_options(output_dir: str, mode: str) -> str:
+    """Write usb-net/options ("mode=..."), which usb_net_run.sh reads when it
+    gets no mode argument. The web builder writes the same file."""
+    if mode not in USB_NET_MODES:
+        raise ValueError(f"unknown usb-net mode {mode!r}")
+    path = os.path.join(output_dir, 'usb-net', 'options')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(f"# usb-net options (made by build_sd.py)\nmode={mode}\n")
+    print(f"  [OK] usb-net/options: mode={mode}")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='MMI3G-Toolkit SD Card Builder',
@@ -1120,6 +1136,8 @@ Examples:
                         help='Build an SD card that removes all toolkit modules from the MMI')
     parser.add_argument('-o', '--output', default='./sdcard',
                         help='Output directory (default: ./sdcard)')
+    parser.add_argument('--usb-net-mode', choices=USB_NET_MODES,
+                        help='usb-net addressing (default dhcp): written to usb-net/options on the card')
 
     args = parser.parse_args()
 
@@ -1184,6 +1202,8 @@ Examples:
         print()
 
     build_sd(selected, available, args.output)
+    if args.usb_net_mode and args.usb_net_mode != 'dhcp' and 'usb-net' in selected:
+        write_usb_net_options(args.output, args.usb_net_mode)
 
 
 if __name__ == '__main__':

@@ -15,11 +15,23 @@
 #   static  — 172.16.42.1/24 (direct cable to a PC)
 #   lte     — DHCP + DNS + DLinkReplacesPPP (use the USB adapter for
 #             Audi/VW online services instead of the dead 3G modem)
+#   iris    — static for the Iris Wi-Fi dongle: 10.42.0.2/24, gateway
+#             10.42.0.1, DNS 1.1.1.1 (Iris has no DNS server of its own)
+# The mode is the 2nd argument, else "mode=" in usb-net/options on the card
+# (the web builder writes it), else dhcp.
 #   github.com/dspl1236/MMI3G-Toolkit
 # ============================================================
 DRV="devn-asix-universal.so"
 USBROOT="$1"; [ -z "$USBROOT" ] && USBROOT="/fs/usb0"
-MODE="${2:-dhcp}"
+MODE="$2"
+OPTS="${USBROOT}/usb-net/options"
+if [ -z "$MODE" ] && [ -f "$OPTS" ]; then
+    MODE=$(sed -n 's/^mode=\([a-z]*\).*/\1/p' "$OPTS" | sed 1q)
+fi
+case "$MODE" in
+    dhcp|static|lte|iris) ;;
+    *) MODE=dhcp ;;
+esac
 
 DRVPATH=""
 for c in "${USBROOT}/${DRV}" "${USBROOT}/scripts/USBNet/${DRV}" "${USBROOT}/bin/${DRV}"; do
@@ -60,6 +72,15 @@ if [ -n "$IFACE" ]; then
     if [ "$MODE" = "static" ]; then
         ifconfig "$IFACE" 172.16.42.1 netmask 255.255.255.0 up
         echo "[..] static 172.16.42.1/24" >> "$LOG"
+    elif [ "$MODE" = "iris" ]; then
+        # Iris (a Wi-Fi-to-USB dongle, an AX88772 to the unit): its car side is
+        # fixed at 10.42.0.1/24 and its remote telnet forward goes to .2. It has
+        # no DNS server of its own, so DNS must not point at 10.42.0.1.
+        ifconfig "$IFACE" 10.42.0.2 netmask 255.255.255.0 up
+        route -n show 2>/dev/null | grep -q "^default" || route add default 10.42.0.1 >> "$LOG" 2>&1
+        { echo "nameserver 1.1.1.1"; echo "nameserver 8.8.8.8"; } > /dev/shmem/mmi_resolv.conf
+        grep -q nameserver /etc/resolv.conf 2>/dev/null || ln -sP /dev/shmem/mmi_resolv.conf /etc/resolv.conf >> "$LOG" 2>&1
+        echo "[..] iris: static 10.42.0.2/24, gateway 10.42.0.1, DNS 1.1.1.1 + 8.8.8.8" >> "$LOG"
     else
         dhcp.client -i "$IFACE" >> "$LOG" 2>&1 &
         sleep 6
