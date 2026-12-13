@@ -47,6 +47,9 @@ and "Ping, telnet and other ports from the network".
 K1500 builds of the factory driver and `dhcp.client` (same code, other load
 addresses; issues #67 and #68); `sta-install.sh` pins the new `sta-mode.sh`
 and lists the previous one (`3556864105 56384`) as an earlier build.
+They also accept HN+_EU_AU3G_K0942_3's build of `dhcp.client` (issue #73;
+its driver is the validated one); `sta-install.sh` again pins the new
+`sta-mode.sh` and lists `3734199396 56708` as an earlier build.
 
 The Marvell firmware is redistributed under `LICENCE.Marvell`. It may be
 used only with Marvell silicon (the head unit's 88W8688), and must not be

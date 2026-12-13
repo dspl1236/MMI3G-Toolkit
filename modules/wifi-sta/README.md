@@ -69,7 +69,11 @@ the station yet**:
 - **HN+_US_AU3G_P0925** (A4 allroad B8.5, 9411): with `p_paddr` zeroed, the
   unit's files checksum the same as K0942_3's (issue #67);
 - **HN+R_US_AU_K1500_R** (S8 D4, 9411): exactly one page-aligned load address
-  turns the K0942_3 files into the unit's checksums, in each file (issue #68).
+  turns the K0942_3 files into the unit's checksums, in each file (issue #68);
+- **HN+_EU_AU3G_K0942_3** (A4 B8.5, MU9498, hardware 61): the driver is the
+  validated one; `dhcp.client` checksums the same as K0942_3's with `p_paddr`
+  zeroed (checked by the reporter in the update package), and one page-aligned
+  load address turns the K0942_3 file into it (issue #73).
 
 The 3G High (MU9308) has no Wi-Fi driver and is not supported.
 

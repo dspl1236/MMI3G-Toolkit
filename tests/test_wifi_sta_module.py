@@ -260,6 +260,22 @@ exit 0
         self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
         self.assertIn(f'sta-install.sh install {self.pay}', self.steps())
 
+    def test_the_au3g_k0942_dhcp_client_is_accepted_with_the_validated_driver(self):
+        # Issue #73: HN+_EU_AU3G_K0942_3 (MU9498, hardware 61) has the validated
+        # driver and its own build of dhcp.client.
+        self.flag.write_text('')
+        out = self.run_it(MOCK_DHCP_CLIENT_SUM='2980891007 57048', MOCK_CONF_PRESENT='1')
+        self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
+        self.assertIn(f'sta-install.sh install {self.pay}', self.steps())
+
+    def test_check_only_names_the_au3g_k0942_dhcp_client(self):
+        self.check_card_ready()
+        out = self.run_it(MOCK_DHCP_CLIENT_SUM='2980891007 57048')
+        self.assertIn('is the factory driver the station was validated with', out.stdout, out.stdout)
+        self.assertIn("is HN+_EU_AU3G_K0942_3's build of the validated one", out.stdout)
+        self.assertIn('RESULT: OK, check only', out.stdout)
+        self.assertFalse(self.calls.exists())
+
     def test_check_only_names_the_p0925_and_k1500_builds(self):
         self.check_card_ready()
         for name, drv, dhc in (('P0925', '2405312637 93538', '2255460373 57048'),
@@ -334,7 +350,9 @@ exit 0
             self.assertIn(f"driver_sum_{build}='{drv}'", text)
             self.assertIn(f"dhcp_client_sum_{build}='{dhc}'", text)
         self.assertIn('"$driver_sum"|"$driver_sum_rns850"|"$driver_sum_p0925"|"$driver_sum_k1500") ;;', text)
-        self.assertIn('"$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500") ;;', text)
+        self.assertIn("dhcp_client_sum_au3g_k0942='2980891007 57048'", text)
+        self.assertIn('"$dhcp_client_sum"|"$dhcp_client_sum_rns850"|"$dhcp_client_sum_p0925"|"$dhcp_client_sum_k1500"'
+                      '|"$dhcp_client_sum_au3g_k0942") ;;', text)
 
     def test_drgers_lte_dhcp_up_is_accepted(self):
         # A unit with DrGER's LTE set-up: his dhcp-up, and the flag already set.
