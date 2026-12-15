@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>wifi-sta: make hotspot.conf (offline)</title>
+<!--
+  MMI3G-Toolkit wifi-sta: offline generator for wifi-sta/hotspot.conf.
+  The key is the WPA2-PSK key wpa_passphrase makes: PBKDF2-HMAC-SHA1(passphrase, SSID, 4096, 32),
+  checked against the IEEE 802.11i test vector. Everything runs in this page: no requests,
+  no external files, nothing stored. Only the derived key is written to the file, never the passphrase.
+  English (default) / Slovak.
+-->
+<style>
+:root{--red:#b0001e;--bg:#fff;--fg:#222;--mut:#f3f3f3;--bd:#999}
+body{font-family:Segoe UI,Arial,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:var(--fg);background:var(--bg);line-height:1.5}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:22px;margin:4px 0 8px}h2{font-size:18px;margin:24px 0 8px}
+.lang{white-space:nowrap}.lang button{padding:4px 10px;font-size:14px;background:#ddd;color:#222;border:0;border-radius:4px;cursor:pointer;margin-left:4px}
+.lang button.on{background:var(--red);color:#fff}
+.note{background:var(--mut);border-left:4px solid var(--red);padding:8px 12px;font-size:14px;margin:12px 0}
+ol li{margin-bottom:6px}
+label{display:block;margin-top:10px;font-weight:600}
+input[type=text],input[type=password]{width:100%;padding:8px;font-size:16px;box-sizing:border-box;border:1px solid var(--bd);border-radius:4px}
+.chk{font-weight:400}
+button.main{padding:10px 18px;font-size:16px;cursor:pointer;background:var(--red);color:#fff;border:0;border-radius:4px;margin-top:12px}
+pre{background:#111;color:#9f9;padding:12px;overflow:auto;font-size:13px}
+.err{color:var(--red);font-weight:600}.ok{color:#176b1a;font-weight:600}
+code{background:var(--mut);padding:0 3px;border-radius:3px}
+</style></head><body>
+<header>
+<h1 data-t="title"></h1>
+<div class="lang"><button data-l="en">EN</button><button data-l="sk">SK</button></div>
+</header>
+<div class="note" data-t="privacy"></div>
+
+<h2 data-t="stepsH"></h2>
+<ol>
+<li data-t="s1"></li>
+<li data-t="s2"></li>
+<li data-t="s3"></li>
+<li data-t="s4"></li>
+<li data-t="s5"></li>
+<li data-t="s6"></li>
+</ol>
+
+<h2 data-t="formH"></h2>
+<label for="ssid" data-t="lname"></label>
+<input id="ssid" type="text" autocomplete="off" spellcheck="false">
+<label for="pass" data-t="lpass"></label>
+<input id="pass" type="password" autocomplete="off">
+<label class="chk"><input type="checkbox" id="show"> <span data-t="lshow"></span></label>
+<button class="main" id="go" type="button" data-t="go"></button>
+<p id="msg" aria-live="polite"></p>
+<pre id="out" hidden></pre>
+
+<h2 data-t="tipsH"></h2>
+<ul>
+<li data-t="t1"></li>
+<li data-t="t2"></li>
+<li data-t="t3"></li>
+</ul>
+
+
+<script>
+function sha1(bytes){const H=[0x67452301,0xEFCDAB89,0x98BADCFE,0x10325476,0xC3D2E1F0];const l=bytes.length;const n=((l+8>>6)+1)*16;const w=new Array(n).fill(0);for(let i=0;i<l;i++)w[i>>2]|=bytes[i]<<(24-(i%4)*8);w[l>>2]|=0x80<<(24-(l%4)*8);w[n-1]=l*8;const W=new Array(80);for(let i=0;i<n;i+=16){let[a,b,c,d,e]=H;for(let t=0;t<80;t++){W[t]=t<16?w[i+t]:((x)=>(x<<1)|(x>>>31))(W[t-3]^W[t-8]^W[t-14]^W[t-16]);const f=t<20?(b&c)|(~b&d):t<40?b^c^d:t<60?(b&c)|(b&d)|(c&d):b^c^d;const k=t<20?0x5A827999:t<40?0x6ED9EBA1:t<60?0x8F1BBCDC:0xCA62C1D6;const tmp=(((a<<5)|(a>>>27))+f+e+k+W[t])|0;e=d;d=c;c=(b<<30)|(b>>>2);b=a;a=tmp;}H[0]=H[0]+a|0;H[1]=H[1]+b|0;H[2]=H[2]+c|0;H[3]=H[3]+d|0;H[4]=H[4]+e|0;}const out=[];for(const h of H)out.push(h>>>24&255,h>>>16&255,h>>>8&255,h&255);return out;}
+function hmac(key,msg){if(key.length>64)key=sha1(key);const k=key.concat(new Array(64-key.length).fill(0));const ip=k.map(x=>x^0x36),op=k.map(x=>x^0x5c);return sha1(op.concat(sha1(ip.concat(msg))));}
+function pbkdf2(pw,salt,iter,len){const out=[];for(let blk=1;out.length<len;blk++){let u=hmac(pw,salt.concat([blk>>>24&255,blk>>>16&255,blk>>>8&255,blk&255]));const t=u.slice();for(let i=1;i<iter;i++){u=hmac(pw,u);for(let j=0;j<20;j++)t[j]^=u[j];}out.push(...t);}return out.slice(0,len);}
+function utf8(s){return Array.from(new TextEncoder().encode(s));}
+function wpaPsk(ssid,pass){return pbkdf2(utf8(pass),utf8(ssid),4096,32).map(b=>b.toString(16).padStart(2,'0')).join('');}
+
+var T={
+en:{title:'Make hotspot.conf for the MMI Wi-Fi client (wifi-sta)',
+ privacy:'This page works <b>only in your browser</b>: it makes no network requests and stores nothing. It turns each password into the 64-digit WPA2 key (the same as <code>wpa_passphrase</code>), and only that key goes into the file, never the password.',
+ stepsH:'Steps',
+ s1:'<b>Set up the hotspot.</b> It must be <b>2.4 GHz</b> with <b>WPA2</b> security. iPhone: Settings &rarr; Personal Hotspot, turn on <b>Maximise Compatibility</b>. Android: Hotspot settings, band <b>2.4 GHz</b>, security <b>WPA2-Personal</b>.',
+ s2:'<b>Fill in the form below:</b> the hotspot name exactly as shown in the Wi-Fi list (capitals, spaces and apostrophes count) and its password.',
+ s3:'<b>Press "Make hotspot.conf".</b> The browser downloads <code>hotspot.conf</code>. If it is saved as <code>hotspot (1).conf</code> or <code>hotspot.conf.txt</code>, rename it to exactly <code>hotspot.conf</code>.',
+ s4:'<b>Put it on the card.</b> Build the card with the <b>wifi-sta</b> module (web builder) and copy <code>hotspot.conf</code> into the card\'s <code>wifi-sta</code> folder, beside <code>hotspot.conf.example</code>.',
+ s5:'<b>Run the card.</b> Let the MMI start fully, insert the card and wait for the done screen. The install log <code>var/install-*.log</code> must end with <code>RESULT: OK, installed.</code> The installer stores the file on the unit and deletes it from the card; format the card afterwards, as the deleted bytes can stay on it.',
+ s6:'<b>Restart the MMI</b>, open the GEM &rarr; <b>WifiClient</b> &rarr; <b>Start station now</b>, with the hotspot on. Cars without Audi connect: see the README section on "WLAN activation" first.',
+ formH:'Your hotspot',
+ lname:'Hotspot name (SSID), exactly as in the Wi-Fi list',lpass:'Password',lshow:'show password',
+ go:'Make hotspot.conf',
+ tipsH:'Tips',
+ t1:'An iPhone\'s hotspot name is the phone\'s name (Settings &rarr; General &rarr; About &rarr; Name). A plain name without accents or a curly apostrophe (&rsquo;) avoids typing mistakes.',
+ t2:'Changed the hotspot password? Make a new hotspot.conf and run the card again: the new file replaces the old one.',
+ t3:'WPA2 allows passwords of 8 to 63 plain characters (no accents).',
+ eSsid:'The name must be 1 to 32 bytes.',
+ eQuote:'The name contains a double quote or a backslash. Rename the phone to a plain name (iPhone: Settings &rarr; General &rarr; About &rarr; Name).',
+ ePass:'The password must be 8 to 63 plain characters (no accents), as WPA2 requires.',
+ wApos:' Note: the name contains a typographic apostrophe or quote (&rsquo; &ldquo;). It must match exactly; renaming the phone to a name without them is safest.',
+ wNon:' The name contains accented or special characters; it should work, but a plain name is safer.',
+ done:'Done: hotspot.conf was downloaded. The password was cleared from the form.'},
+sk:{title:'Vytvor hotspot.conf pre WiFi klienta MMI (wifi-sta)',
+ privacy:'Táto stránka pracuje <b>iba vo vašom prehliadači</b>: neposiela nič na internet a nič neukladá. Každé heslo prevedie na 64-znakový kľúč WPA2 (rovnako ako <code>wpa_passphrase</code>) a do súboru zapíše iba kľúč, nikdy nie heslo.',
+ stepsH:'Postup',
+ s1:'<b>Nastavte hotspot.</b> Musí byť na <b>2,4 GHz</b> so zabezpečením <b>WPA2</b>. iPhone: Nastavenia &rarr; Osobný hotspot, zapnite <b>Maximalizovať kompatibilitu</b>. Android: nastavenia hotspotu, pásmo <b>2,4 GHz</b>, zabezpečenie <b>WPA2-Personal</b>.',
+ s2:'<b>Vyplňte formulár nižšie:</b> názov hotspotu presne tak, ako ho vidíte v zozname WiFi (záleží na veľkých písmenách, medzerách aj apostrofoch), a jeho heslo.',
+ s3:'<b>Stlačte „Vytvoriť hotspot.conf“.</b> Prehliadač stiahne súbor <code>hotspot.conf</code>. Ak ho uloží ako <code>hotspot (1).conf</code> alebo <code>hotspot.conf.txt</code>, premenujte ho presne na <code>hotspot.conf</code>.',
+ s4:'<b>Dajte ho na kartu.</b> Zostavte kartu s modulom <b>wifi-sta</b> (web builder) a skopírujte <code>hotspot.conf</code> do priečinka <code>wifi-sta</code> na karte, vedľa <code>hotspot.conf.example</code>.',
+ s5:'<b>Spustite kartu.</b> Nechajte MMI úplne nabehnúť, vložte kartu a počkajte na obrazovku „done“. Inštalačný log <code>var/install-*.log</code> musí končiť riadkom <code>RESULT: OK, installed.</code> Inštalátor súbor uloží do jednotky a z karty ho zmaže; kartu potom naformátujte, zmazané údaje na nej môžu zostať.',
+ s6:'<b>Reštartujte MMI</b>, otvorte GEM &rarr; <b>WifiClient</b> &rarr; <b>Start station now</b>, so zapnutým hotspotom. Autá bez Audi connect: najprv si pozrite časť README o „WLAN activation“.',
+ formH:'Váš hotspot',
+ lname:'Názov hotspotu (SSID), presne ako v zozname WiFi',lpass:'Heslo',lshow:'zobraziť heslo',
+ go:'Vytvoriť hotspot.conf',
+ tipsH:'Tipy',
+ t1:'Názov hotspotu iPhonu je názov telefónu (Nastavenia &rarr; Všeobecné &rarr; Informácie &rarr; Názov). Jednoduchý názov bez diakritiky a bez typografického apostrofu (&rsquo;) predíde preklepom.',
+ t2:'Zmenili ste heslo hotspotu? Vytvorte nový hotspot.conf a spustite kartu znova: nový súbor nahradí starý.',
+ t3:'WPA2 dovoľuje heslá s 8 až 63 znakmi bez diakritiky.',
+ eSsid:'Názov musí mať 1 až 32 bajtov.',
+ eQuote:'Názov obsahuje úvodzovky alebo spätné lomítko. Premenujte telefón na jednoduchý názov (iPhone: Nastavenia &rarr; Všeobecné &rarr; Informácie &rarr; Názov).',
+ ePass:'Heslo musí mať 8 až 63 znakov bez diakritiky (tak to vyžaduje WPA2).',
+ wApos:' Pozor: názov obsahuje typografický apostrof alebo úvodzovky (&rsquo; &ldquo;). Musí sedieť presne – najistejšie je premenovať telefón na názov bez nich.',
+ wNon:' Názov obsahuje diakritiku alebo špeciálne znaky; malo by to fungovať, ale bezpečnejší je názov bez nich.',
+ done:'Hotovo: súbor hotspot.conf sa stiahol. Heslo bolo z formulára vymazané.'}};
+var L='en';
+function t(k){return T[L][k];}
+function setLang(l){L=l;document.documentElement.lang=l;
+ var e=document.querySelectorAll('[data-t]');for(var i=0;i<e.length;i++)e[i].innerHTML=t(e[i].getAttribute('data-t'));
+ var b=document.querySelectorAll('.lang button');for(var j=0;j<b.length;j++)b[j].classList.toggle('on',b[j].getAttribute('data-l')===l);
+ document.getElementById('msg').textContent='';}
+var lb=document.querySelectorAll('.lang button');for(var i=0;i<lb.length;i++)lb[i].onclick=function(){setLang(this.getAttribute('data-l'));};
+document.getElementById('show').onchange=function(e){document.getElementById('pass').type=e.target.checked?'text':'password';};
+document.getElementById('go').onclick=function(){
+ var ssid=document.getElementById('ssid').value,pass=document.getElementById('pass').value,msg=document.getElementById('msg'),out=document.getElementById('out');
+ msg.className='';msg.innerHTML='';
+ var sb=new TextEncoder().encode(ssid).length;
+ if(!ssid||sb>32){msg.className='err';msg.innerHTML=t('eSsid');return;}
+ if(/["\\\n]/.test(ssid)){msg.className='err';msg.innerHTML=t('eQuote');return;}
+ if(pass.length<8||pass.length>63||/[^\x20-\x7e]/.test(pass)){msg.className='err';msg.innerHTML=t('ePass');return;}
+ var warn='';
+ if(/[‘’“”]/.test(ssid))warn=t('wApos');
+ else if(/[^\x20-\x7e]/.test(ssid))warn=t('wNon');
+ var conf='# hotspot.conf for MMI3G-Toolkit wifi-sta\nnetwork={\n\tssid="'+ssid+'"\n\tkey_mgmt=WPA-PSK\n\tpsk='+wpaPsk(ssid,pass)+'\n}\n';
+ out.hidden=false;out.textContent=conf;
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([conf],{type:'application/octet-stream'}));a.download='hotspot.conf';
+ document.body.appendChild(a);a.click();a.remove();
+ document.getElementById('pass').value='';
+ msg.className='ok';msg.innerHTML=t('done')+(warn?'<br><span style="color:#8a5a00">'+warn+'</span>':'');};
+setLang('en');
+</script>
+</body></html>
