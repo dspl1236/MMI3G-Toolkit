@@ -23,9 +23,9 @@ engine (see "Packet engine" below); its complete source is bundled in
 source; [payload/SOURCES.md](payload/SOURCES.md) lists each file's source,
 checksum and licence.
 
-## Status: alpha, one unit
+## Status: alpha, three cars
 
-Tested on **one unit only: 9411, HN+R_US_AU_K0942_3, MU 1038** (2012 Audi
+First tested on **one unit: 9411, HN+R_US_AU_K0942_3, MU 1038** (2012 Audi
 A6, North America). On that unit, from 2026-10-23 to 2026-10-31, the
 following passed:
 - WPA2-PSK/CCMP with rekeys and reconnects;
@@ -46,6 +46,12 @@ joined the home network at start-up (wired adapter out) and admitted
 telnet from it. **Not yet run on a unit:** the switch from one network to
 the other, and the `inbound` list beyond telnet (both below).
 
+**On another firmware build** it ran on 2026-12-14 in an A4 B8.5
+(`HN+_EU_AU3G_K0942_3`, MU9498, hardware 61; issue #73), a car without Audi
+connect. Once the car's access point was switched on (see "Cars without
+Audi connect" below), the first start joined an iPhone hotspot, leased an
+address and set the default route, with no link losses or errors.
+
 ### Which firmware it installs on
 
 The installer does not look at the firmware version. It checks the factory
@@ -63,8 +69,8 @@ stands, though only K0942_3 has been run in a car.
 
 Other firmware carries the same driver and `dhcp.client`, differing only in
 the load addresses the firmware build stamps into each file (the ELF
-`p_paddr`). The installer accepts those builds' checksums too; **none has run
-the station yet**:
+`p_paddr`). The installer accepts those builds' checksums too; only the last
+of these has run the station so far:
 - the **RNS-850** (v711, MU9478), compared offline;
 - **HN+_US_AU3G_P0925** (A4 allroad B8.5, 9411): with `p_paddr` zeroed, the
   unit's files checksum the same as K0942_3's (issue #67);
@@ -73,14 +79,16 @@ the station yet**:
 - **HN+_EU_AU3G_K0942_3** (A4 B8.5, MU9498, hardware 61): the driver is the
   validated one; `dhcp.client` checksums the same as K0942_3's with `p_paddr`
   zeroed (checked by the reporter in the update package), and one page-aligned
-  load address turns the K0942_3 file into it (issue #73).
+  load address turns the K0942_3 file into it (issue #73). Run in a car on
+  2026-12-14 (see Status).
 
 The 3G High (MU9308) has no Wi-Fi driver and is not supported.
 
 **Not sure about your car?** Build a card with **Check only** (on the web
 builder's Wi-Fi settings, or an empty `wifi-sta/CHECK` file on the card).
 It reports each of these checks, including the radio module through the
-probe's read-only guard, and changes nothing. Send the
+probe's read-only guard and whether the car's access point (`uap0`) is up,
+and changes nothing. Send the
 `var/install-*.log` it writes if anything says `check NO`. A **System info**
 card helps most: its section 22 lists these files' checksums and copies the
 driver and `dhcp.client` to `var/backup/wifi/`, so a firmware the module does
@@ -120,6 +128,11 @@ scripts, not yet a run on a unit with DrGER's script.
 | `/mnt/efs-system/lsd/lsd.sh` | A five-line block marked `# BEGIN/END MMI WIFI-STA` that starts a background launcher; copy kept at `/mnt/efs-persist/wifi-sta-lsd.sh.pre` | `/mnt/efs-persist/wifi-sta-rollback.sh` (takes only the block out) |
 | `/mnt/efs-system/engdefs/WifiClient.esd`, `/mnt/efs-persist/wifi-sta/gem/` | The GEM screen and its button script | `wifi-sta/REMOVE` card |
 | `/HBpersistence/DLinkReplacesPPP` | The factory LAN-mode flag (empty file), if it is not already set | `wifi-sta/lan-mode.sh disable` |
+
+With the LAN-mode flag set, the unit treats the LAN as its data link, so
+the status bar can show a 3G signal icon with no phone connected (seen on
+an A4 B8.5, issue #73). It is harmless; `wifi-sta/lan-mode.sh disable`
+removes the flag, and online services over the LAN with it.
 
 The builder writes nothing to flash for this module (`installs_to_flash`
 is false). The station never starts by itself until you choose it on the
@@ -165,6 +178,26 @@ the start-up choice stay, unless a new `hotspot.conf` is on the card.
 This removes the start-up block, the station files, the configuration and
 the GEM screen. The LAN-mode flag stays. Delete `REMOVE` from the card
 afterwards.
+
+## Cars without Audi connect
+
+The station takes over the car's access point. At each start the factory
+networking service mounts `uap0`, which powers the radio and gives it its
+factory MAC, and the station takes both. On a car without Audi connect the
+access point can be switched off, so `uap0` never appears and "Start
+station now" refuses with `uap0 is absent`. On an A4 B8.5 (issue #73) the
+cause was a setting in the WLAN dataset, not the long coding:
+
+1. In the GEM, open **diagnose > settings > wlan_settings** and switch
+   **WLAN activation** on (`per 3 0x00140032`).
+2. Restart the unit. *Station status* should now say `uap0 is present`,
+   even if no phone can see the car's Wi-Fi.
+3. Start the station.
+
+On that car "wlan running" on the GEM's WLAN screen still unticked itself;
+the station does not need it. **Check only** finds this before an install:
+it fails with `uap0 is absent` and names the setting. It waits up to a
+minute for `uap0`, which comes up about 2 minutes after the unit starts.
 
 ## With qnx632-openssh (optional)
 

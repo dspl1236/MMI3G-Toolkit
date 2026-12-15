@@ -152,6 +152,24 @@ esac
 exit 0
 ''')
         self.tool('uname', '#!/bin/sh\necho QNX\n')
+        # uap0 is up with a factory MAC unless MOCK_UAP0 says absent, nomac or
+        # late (absent on the first look only); en6 only with MOCK_EN6.
+        self.tool('ifconfig', f'''#!/bin/sh
+case "$1:${{MOCK_UAP0:-up}}" in
+    uap0:absent) exit 1;;
+    uap0:late) [ -f "{b}/uap0.seen" ] || {{ : > "{b}/uap0.seen"; exit 1; }};;
+    uap0:*) ;;
+    en6:*) [ -n "${{MOCK_EN6-}}" ] && {{ echo "en6: flags=8843<UP>"; exit 0; }}; exit 1;;
+    *) exit 1;;
+esac
+echo "uap0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500"
+if [ "${{MOCK_UAP0:-up}}" = nomac ]; then
+    printf '\\taddress: 00:00:00:00:00:00\\n'
+else
+    printf '\\taddress: 00:1c:d7:12:34:56\\n'
+fi
+echo "	inet 192.168.1.1 netmask 0xffffff00 broadcast 192.168.1.255"
+''')
         self.tool('mount', f'#!/bin/sh\necho "mount $*" >> "{self.calls}"\n')
         self.tool('cksum', '#!/bin/sh\ncase $1 in\n'
                   f'    {self.factory["devnp-mv8688uap.so"]}) echo "${{MOCK_DRIVER_SUM:-1022510863 93538}} $1";;\n'
@@ -172,6 +190,7 @@ exit 0
                 ('dhcp_client=/usr/sbin/dhcp.client', f'dhcp_client={self.factory["dhcp.client"]}'),
                 ('dhcp_up=/etc/dhcp/dhcp-up', f'dhcp_up={self.factory["dhcp-up"]}'),
                 ('budget=300', 'budget=${MOCK_BUDGET:-300}'),
+                ('uap0_wait=60', 'uap0_wait=${MOCK_UAP0_WAIT:-0}'),
                 ('PATH=/bin:/sbin:/usr/bin:/usr/sbin', f'PATH={self.bin}:/bin:/usr/bin')):
             self.assertIn(original, text)
             text = text.replace(original, replacement)
@@ -340,6 +359,64 @@ exit 0
         self.assertIn('mode: check only', out.stdout)
         self.assertNotIn('mode: remove', out.stdout)
         self.assertFalse(self.calls.exists())
+
+    def test_check_only_names_the_wlan_setting_when_uap0_is_absent(self):
+        # Issue #73: a car without Audi connect had GEM's WLAN activation off,
+        # so the factory access point (uap0) never started.
+        self.check_card_ready(verdict='verdict=GUARD-PASS module idle')
+        out = self.run_it(MOCK_UAP0='absent')
+        for line in ('check OK: the radio module answers and is idle',
+                     'check NO: uap0 is absent: the car\'s access point has not started',
+                     'switch on GEM diagnose > settings > wlan_settings > WLAN activation',
+                     'RESULT: FAILED, check only'):
+            self.assertIn(line, out.stdout, out.stdout)
+        self.assertEqual(out.returncode, 2)
+        self.assertFalse(self.calls.exists())
+        # The factory MAC is checked, never printed.
+        self.assertNotIn('00:1c:d7', out.stdout)
+
+    def test_check_only_passes_with_uap0_up_and_keeps_its_mac_private(self):
+        self.check_card_ready()
+        out = self.run_it()
+        self.assertIn("check OK: the car's access point is up (uap0, with its factory MAC)",
+                      out.stdout, out.stdout)
+        self.assertIn('RESULT: OK, check only', out.stdout)
+        self.assertNotIn('00:1c:d7', out.stdout)
+
+    def test_check_only_waits_for_uap0_on_a_unit_that_has_just_started(self):
+        self.check_card_ready()
+        out = self.run_it(MOCK_UAP0='late', MOCK_UAP0_WAIT='10')
+        self.assertIn('uap0 is not up yet; waiting up to 10 s', out.stdout, out.stdout)
+        self.assertIn("check OK: the car's access point is up", out.stdout)
+        self.assertIn('RESULT: OK, check only', out.stdout)
+
+    def test_check_only_refuses_a_uap0_without_a_factory_mac(self):
+        self.check_card_ready()
+        out = self.run_it(MOCK_UAP0='nomac')
+        self.assertIn('check NO: uap0 is up without a usable factory MAC', out.stdout, out.stdout)
+        self.assertIn('RESULT: FAILED, check only', out.stdout)
+
+    def test_check_only_accepts_a_running_station_without_uap0(self):
+        self.check_card_ready()
+        out = self.run_it(MOCK_UAP0='absent', MOCK_EN6='1')
+        self.assertIn('check OK: the station is running (en6)', out.stdout, out.stdout)
+        self.assertIn('RESULT: OK, check only', out.stdout)
+
+    def test_an_install_notes_a_missing_uap0_and_still_installs(self):
+        self.flag.write_text('')
+        out = self.run_it(MOCK_UAP0='absent', MOCK_CONF_PRESENT='1')
+        self.assertIn('RESULT: OK, installed.', out.stdout, out.stdout)
+        self.assertIn('Note: uap0 is absent right now', out.stdout)
+        self.assertIn('WLAN activation', out.stdout)
+        out = self.run_it(MOCK_CONF_PRESENT='1')
+        self.assertNotIn('Note: uap0 is absent', out.stdout)
+
+    def test_the_station_names_the_wlan_setting_when_uap0_is_absent(self):
+        text = (PAYLOAD / 'sta-mode.sh').read_text()
+        self.assertIn('refuse "uap0 is absent or ifconfig timed out; restart the unit first. $wlan_hint"', text)
+        self.assertIn('            say "$wlan_hint"\n', text)
+        hint = re.search(r'^wlan_hint="([^"]+)"$', text, re.M).group(1)
+        self.assertIn('GEM diagnose > settings > wlan_settings > WLAN activation', hint)
 
     def test_the_station_accepts_the_rns850_builds_too(self):
         text = (PAYLOAD / 'sta-mode.sh').read_text()

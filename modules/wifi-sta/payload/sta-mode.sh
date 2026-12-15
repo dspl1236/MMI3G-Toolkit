@@ -69,6 +69,10 @@ firmware_path=/lib/dll
 ap_address=192.168.1.1
 ap_netmask=255.255.255.0
 sta_if=en6
+# The station takes over the car's access point, so the factory service has
+# to start it once after each start. On cars without Audi connect it may be
+# off in the WLAN dataset (issue #73).
+wlan_hint="If uap0 is still absent after a restart, the car's access point is off: switch on GEM diagnose > settings > wlan_settings > WLAN activation, then restart the unit."
 sta_lan=6
 pf_label=mmi_sta_en6
 ssh_label=mmi_sta_ssh
@@ -557,7 +561,7 @@ preflight() {
     # The station takes the access point's factory MAC. Only the factory
     # mount programs it: a uap0 mounted by hand shows all zeros.
     bounded 10 "$state/uap0.txt" ifconfig uap0 ||
-        refuse "uap0 is absent or ifconfig timed out; restart the unit first."
+        refuse "uap0 is absent or ifconfig timed out; restart the unit first. $wlan_hint"
     ap_mac=$(sed -n 's/^[ 	]*address: *//p' "$state/uap0.txt" | sed -e '1!d')
     hex='[0-9a-fA-F]'
     case $ap_mac in
@@ -1222,6 +1226,7 @@ cmd_status() {
             say "station mode is not started; uap0 is present."
         else
             say "station mode is not started, and uap0 is absent (a stop leaves it unconfigured)."
+            say "$wlan_hint"
         fi
         [ ! -f "$state/stop.verdict" ] || say "last stop: $(cat "$state/stop.verdict")"
         return 0
