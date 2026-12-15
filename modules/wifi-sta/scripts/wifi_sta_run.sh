@@ -102,6 +102,13 @@ dhcp_up_sum='3046797907 6292'
 dhcp_up_drger_sum='1601281849 792'
 # Seconds per step; every step finishes well inside this on a healthy unit.
 budget=300
+# The station takes over the car's access point (uap0) after each start: the
+# factory service powers the radio and gives uap0 its factory MAC, which the
+# station uses. Check only waits this long for uap0 on a unit that has just
+# started. Cars without Audi connect may have the access point off in the
+# WLAN dataset (issue #73).
+uap0_wait=60
+wlan_hint="switch on GEM diagnose > settings > wlan_settings > WLAN activation (cars without Audi connect can have it off), restart the unit and run Check only again"
 
 say() {
     echo "[wifi-sta] $*"
@@ -204,6 +211,27 @@ chk_no() {
     chk_bad=1
 }
 
+# uap0_state: sets uap0 to ok (up with a usable factory MAC), nomac (up
+# without one) or absent. The MAC is checked as sta-mode.sh checks it and
+# never printed.
+uap0_state() {
+    uap0=absent
+    u_budget=$budget
+    budget=10
+    u_out=$(bounded /dev/null ifconfig uap0 2>/dev/null)
+    u_rc=$?
+    budget=$u_budget
+    [ "$u_rc" = 0 ] || return 0
+    u_mac=$(echo "$u_out" | sed -n 's/^[ 	]*address: *//p' | sed -e '1!d')
+    u_hex='[0-9a-fA-F]'
+    case $u_mac in
+        00:00:00:00:00:00|[aA][aA]:[bB][bB]:[cC][cC]:[dD][dD]:[eE][eE]:[fF][fF]) uap0=nomac ;;
+        $u_hex[02468aAcCeE]:$u_hex$u_hex:$u_hex$u_hex:$u_hex$u_hex:$u_hex$u_hex:$u_hex$u_hex) uap0=ok ;;
+        *) uap0=nomac ;;
+    esac
+    return 0
+}
+
 check_only() {
     progress "checking only"
     chk_bad=0
@@ -269,6 +297,25 @@ check_only() {
     else
         rm -f "$chk_probe"
         chk_no "could not copy the probe to ${run}"
+    fi
+    if ifconfig en6 > /dev/null 2>&1; then
+        chk_ok "the station is running (en6); uap0 comes back at the next restart"
+    else
+        uap0_state
+        chk_waited=0
+        while [ "$uap0" = absent ] && [ "$chk_waited" -lt "$uap0_wait" ]; do
+            [ "$chk_waited" -gt 0 ] ||
+                say "uap0 is not up yet; waiting up to ${uap0_wait} s (the car's access point starts about 2 minutes after the unit does)"
+            sleep 5
+            chk_waited=$((chk_waited + 5))
+            uap0_state
+        done
+        case $uap0 in
+            ok) chk_ok "the car's access point is up (uap0, with its factory MAC), so the station can take over the radio" ;;
+            nomac) chk_no "uap0 is up without a usable factory MAC (mounted by hand?); restart the unit and run Check only again" ;;
+            *) chk_no "uap0 is absent: the car's access point has not started, and the station needs it once after each start"
+               say "If it stays absent after a restart: ${wlan_hint}." ;;
+        esac
     fi
     if [ "$chk_bad" = 0 ]; then
         say "RESULT: OK, check only: this unit has what the station needs. Nothing was changed."
@@ -451,6 +498,11 @@ install_all() {
     step gem-install.sh status
     step lan-mode.sh status
     say "RESULT: OK, installed."
+    if ! ifconfig en6 > /dev/null 2>&1; then
+        uap0_state
+        [ "$uap0" != absent ] ||
+            say "Note: uap0 is absent right now, and the station needs the car's access point to start it. If it stays absent after the restart: ${wlan_hint}."
+    fi
     [ -z "${FORGE_NOTE:-}" ] || echo "Wi-Fi client installed: restart the MMI" > "$FORGE_NOTE" 2>/dev/null
     if [ "$restart_for_flag" = yes ]; then
         say "Restart the unit: the LAN-mode flag and the GEM screen take effect at the next start-up."
