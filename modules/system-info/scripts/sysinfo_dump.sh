@@ -792,7 +792,7 @@ fi
 echo "  MainUnit-version:  ${MU_VER}"
 echo "  hwSample:          $(cat /etc/hwSample 2>/dev/null)"
 echo "  hmi_type:          $(cat /etc/hmi_type.txt 2>/dev/null | tr -d '"')"
-echo "  srv-starter variant: ${SRV_VARIANT}"
+echo "  srv-starter variant: ${SRV_VARIANT:-not set}"
 echo "  Gracenote DB (first lines):"
 head -3 /mnt/gracenode/db/gracenote.txt 2>/dev/null | while IFS= read -r l; do echo "    $l"; done
 

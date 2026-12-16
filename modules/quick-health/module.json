@@ -1,6 +1,6 @@
 {
     "name": "quick-health",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "A 20-second look at the unit: firmware, GEM, free space, the network (route, internet, name lookups) and the Wi-Fi client. Read only; writes only its report to the card.",
     "author": "dspl1236",
     "status": "alpha",

@@ -1,6 +1,6 @@
 {
     "name": "game-loader",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Java game launcher for MMI3G — run games from SD card on the J9 JVM. Use SD slot 2 as your game library!",
     "author": "dspl1236",
     "status": "ready",

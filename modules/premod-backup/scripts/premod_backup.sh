@@ -5,9 +5,22 @@
 #
 # Read only on the unit: it writes only to var/premod-backup/<date>/ on the
 # card. Each copy is checked against its source; a mismatch fails the run.
+# Plain shell, no sed: a 3G Basic 9302 has none (issue #59).
 # ============================================================
 
 SDPATH="${1:-${0%/*}/..}"
+
+# platform.sh (on every card) knows the train on a 3G Basic or High too,
+# which have no sw_trainname.txt.
+[ -f "${SDPATH}/scripts/common/platform.sh" ] && . "${SDPATH}/scripts/common/platform.sh"
+
+# say <line>: the line as it is. ksh's print -r keeps a backslash in a file
+# name, where its echo would turn it into an escape (printf in bash and dash).
+if [ "$(command -v print 2>/dev/null)" = print ]; then
+    say() { print -r -- "$1"; }
+else
+    say() { printf '%s\n' "$1"; }
+fi
 
 LSD_SCRIPT=/mnt/efs-system/lsd/lsd.sh
 ENGDEFS_DIR=/mnt/efs-system/engdefs
@@ -110,7 +123,9 @@ back_up() {
     if run_bounded "${MMI_COPY_BUDGET}" copy_source "$1" "$2" &&
        [ "$(fingerprint "$1")" = "$(fingerprint "${BACKUP_DIR}/$2")" ]; then
         echo "ok: $1 -> $2"
-        fingerprint "$1" | sed -e "s|^|$2 |" >> "${BACKUP_DIR}/checksums.txt"
+        fingerprint "$1" | while IFS= read -r _l || [ -n "${_l}" ]; do
+            say "$2 ${_l}"
+        done >> "${BACKUP_DIR}/checksums.txt"
     else
         echo "FAILED: $1 -> $2 (copy incomplete or differs from the unit)"
         FAILURES=$(( FAILURES + 1 ))
@@ -127,10 +142,19 @@ make_backup_dir() {
     [ -d "${BACKUP_DIR}" ]
 }
 
+# train_name: platform.sh's train, else sw_trainname.txt (3G+ only)
+train_name() {
+    if [ -n "${MMI_TRAIN:-}" ] && [ "${MMI_TRAIN}" != n/a ]; then
+        say "${MMI_TRAIN}"
+    else
+        cat "${TRAIN_FILE}" 2>/dev/null || echo unknown
+    fi
+}
+
 write_report() {
     echo "# MMI3G-Toolkit pre-mod backup"
     echo "unit clock: $(date 2>/dev/null)"
-    echo "train: $(cat "${TRAIN_FILE}" 2>/dev/null || echo unknown)"
+    echo "train: $(train_name)"
     back_up "${LSD_SCRIPT}" lsd.sh
     back_up "${ENGDEFS_DIR}" engdefs
     back_up "${PERSISTENCE_DIR}" HBpersistence
@@ -147,6 +171,8 @@ if ! make_backup_dir; then
 fi
 REPORT="${BACKUP_DIR}/backup.log"
 write_report > "${REPORT}" 2>&1
-sed -e 's/^/[premod-backup] /' "${REPORT}" 2>/dev/null
+while IFS= read -r _l || [ -n "${_l}" ]; do
+    say "[premod-backup] ${_l}"
+done < "${REPORT}"
 echo "[premod-backup] backup: ${BACKUP_DIR}"
 grep -q '^RESULT: OK$' "${REPORT}"

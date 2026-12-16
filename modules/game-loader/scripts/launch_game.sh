@@ -37,11 +37,16 @@ EXTRA_CP=""
 VMARGS=""
 
 if [ -f "$MANIFEST" ]; then
-    # sed, not cut: the unit has no cut
-    MAINCLASS=$(sed -n 's/^main=//p' "$MANIFEST" | sed 1q)
-    EXTRA_ARGS=$(sed -n 's/^args=//p' "$MANIFEST" | sed 1q)
-    EXTRA_CP=$(sed -n 's/^classpath=//p' "$MANIFEST" | sed 1q)
-    VMARGS=$(sed -n 's/^vmargs=//p' "$MANIFEST" | sed 1q)
+    # Plain shell: the unit has no cut, and a 3G Basic 9302 no sed (issue #59).
+    # The first line for each key counts.
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        case "$_l" in
+            main=*)      [ -n "$MAINCLASS" ] || MAINCLASS="${_l#main=}" ;;
+            args=*)      [ -n "$EXTRA_ARGS" ] || EXTRA_ARGS="${_l#args=}" ;;
+            classpath=*) [ -n "$EXTRA_CP" ] || EXTRA_CP="${_l#classpath=}" ;;
+            vmargs=*)    [ -n "$VMARGS" ] || VMARGS="${_l#vmargs=}" ;;
+        esac
+    done < "$MANIFEST"
 fi
 
 # If no main class specified, try to read from JAR manifest
