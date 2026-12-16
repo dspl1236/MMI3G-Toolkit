@@ -11,6 +11,18 @@ import time
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'modules' / 'quick-health' / 'scripts' / 'quick_health.sh'
+PLATFORM_SH = SOURCE.parents[3] / 'core' / 'platform.sh'
+
+
+def host_tools_without(folder, *names):
+    """folder/<tool> links to the host's tools, leaving out the named ones."""
+    folder.mkdir()
+    for d in ('/usr/bin', '/bin', '/usr/sbin', '/sbin'):
+        if os.path.isdir(d):
+            for name in os.listdir(d):
+                if name not in names and not os.path.lexists(folder / name):
+                    os.symlink(os.path.join(d, name), folder / name)
+    return folder
 
 DF = '''/dev/sdcard10t12        15549952      7584  15542368       1%  /mnt/sdcard10t12
 /dev/hd0t187.2            176664     13821    162843       8%  /mnt/persistence
@@ -131,6 +143,35 @@ class QuickHealthTests(unittest.TestCase):
                      'internet ping (1.1.1.1): no default route', 'wifi client: not installed', 'RESULT: done'):
             self.assertIn(line + '\n', report, report)
         self.assertFalse(self.calls.exists())   # nothing to ping without a route
+
+    def test_a_3g_basic_without_sed(self):
+        # A 3G Basic 9302 (issue #59): no sed, no sw_trainname.txt (platform.sh,
+        # on every card, finds the train in sloginfo), and pci-3g_9302.cfg.
+        (self.unit / 'shmem' / 'sw_trainname.txt').unlink()
+        (self.unit / 'etc' / 'pci-3g_9411.cfg').unlink()
+        (self.unit / 'etc' / 'pci-3g_9302.cfg').write_text('')
+        common = self.sd / 'scripts' / 'common'
+        common.mkdir(parents=True)
+        (common / 'platform.sh').write_bytes(PLATFORM_SH.read_bytes())
+        self.tool('sloginfo', '#!/bin/sh\necho "x 5 10000 0 pid 86047: +++ Train BBT_EU_P0029_D1     "\n')
+        self.wifi()
+        tools = host_tools_without(self.root / 'tools', 'sed', 'awk', 'gawk', 'mawk', 'nawk')
+        out, report = self.run_it(PATH=f'{self.bin}:{tools}')
+        for line in ('card built: 2026-11-28 20:00 UTC', 'train: BBT_EU_P0029_D1', 'variant: 9302',
+                     'hdd (/mnt/persistence): 162843 KB free, 8% used',
+                     'efs-persist: 25794 KB free, 13% used',
+                     'navigation (/mnt/nav): 5197913 KB free, 82% used',
+                     'default route: 10.1.2.1 via en6', 'gateway ping: ok',
+                     'wifi client status: OK', 'wifi client lease: 10.1.2.50/24',
+                     'wifi client engine: running',
+                     'interface lo0: UP,LOOPBACK,RUNNING,MULTICAST', '  address 127.0.0.1',
+                     'interface en6: UP,BROADCAST,RUNNING,SIMPLEX,SHIM', '  address 10.1.2.50',
+                     'RESULT: done'):
+            self.assertIn(line + '\n', report, report)
+        for text in (report, out.stdout, out.stderr):
+            self.assertNotRegex(text, r'not found')
+        self.assertIn('[quick-health] variant: 9302\n', out.stdout)
+        self.assertNotIn('02:00:00:00:00:01', report)
 
     def test_a_hanging_ping_is_stopped(self):
         self.tool('ping', '#!/bin/sh\nexec sleep 30\n')

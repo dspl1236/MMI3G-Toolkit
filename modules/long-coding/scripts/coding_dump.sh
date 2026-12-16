@@ -39,16 +39,17 @@ else
     MMI_VARIANT="UNKNOWN"; MMI_VARIANT_ID=""
     for _f in /etc/pci-3g_*.cfg; do
         [ -f "$_f" ] || continue
-        MMI_VARIANT_ID="$(echo "$_f" | sed -n 's,^/etc/pci-3g_\([0-9]*\)\.cfg$,\1,p')"
+        MMI_VARIANT_ID="${_f#/etc/pci-3g_}"; MMI_VARIANT_ID="${MMI_VARIANT_ID%.cfg}"
         case "$MMI_VARIANT_ID" in
-            9304) MMI_VARIANT="MMI3G_BASIC" ;;
+            9302|9304) MMI_VARIANT="MMI3G_BASIC" ;;
             9308) MMI_VARIANT="MMI3G_HIGH" ;;
             9411|9436|9478) MMI_VARIANT="MMI3GP" ;;
         esac
         break
     done
     MMI_TRAIN="$(cat /dev/shmem/sw_trainname.txt 2>/dev/null)"
-    [ -z "$MMI_TRAIN" ] && MMI_TRAIN="$(sloginfo -m 10000 -s 5 2>/dev/null | sed -n 's/^.* +++ Train //p' | sed -n 1p)"
+    [ -z "$MMI_TRAIN" ] && MMI_TRAIN="$(sloginfo -m 10000 -s 5 2>/dev/null | while IFS= read -r _l; do
+        case "$_l" in (*'+++ Train '*) echo "${_l##*'+++ Train '}"; break ;; esac; done)"
     [ -z "$MMI_TRAIN" ] && MMI_TRAIN="n/a"
     if [ "$MMI_VARIANT" = "MMI3GP" ] && echo "$MMI_TRAIN" | grep -q "_VW_"; then
         MMI_VARIANT="RNS850"
@@ -63,13 +64,24 @@ else
     mmi_getTime() {
         if command -v getTime >/dev/null 2>&1; then getTime 2>/dev/null; else date +%s 2>/dev/null; fi
     }
+    # The card to save to: see mmi_report_card in platform.sh
+    mmi_report_card() {
+        for _c in "$@"; do [ -f "$_c/toolkit-card.txt" ] && { echo "$_c"; return 0; }; done
+        [ "$MMI_VARIANT" = MMI3G_BASIC ] && return 1
+        for _c in "$@"; do [ -d "$_c" ] && { echo "$_c"; return 0; }; done
+        return 1
+    }
 fi
 # --- end platform.sh source ---
 
-SDPATH="${1:-/fs/sda1}"
-for sd in /fs/sda1 /fs/sda0 /fs/sd1 /fs/sd0; do
-    [ -d "$sd" ] && SDPATH="$sd" && break
-done
+# The card passed in, else the Toolkit card (mmi_report_card: never a 3G
+# Basic's navigation card)
+SDPATH="$1"
+[ -n "$SDPATH" ] || SDPATH="$(mmi_report_card /fs/sda1 /fs/sda0 /fs/sd1 /fs/sd0)"
+if [ -z "$SDPATH" ]; then
+    echo "No Toolkit card found: insert the card you built and try again"
+    exit 1
+fi
 
 TIMESTAMP=$(mmi_logstamp)
 OUTDIR="${SDPATH}/var/coding"
@@ -94,14 +106,21 @@ echo "================================================================"
 echo "  VEHICLE / MMI IDENTIFICATION"
 echo "================================================================"
 
-TRAIN="$(cat /dev/shmem/sw_trainname.txt 2>/dev/null)"
-printf "  %-32s %s\n" "Train name:" "${TRAIN:-n/a}"
+# platform.sh's identity, read without sed: a 3G Basic 9302 has none, and no
+# sw_trainname.txt either, so platform.sh takes the train from sloginfo (#59).
+printf "  %-32s %s\n" "Train name:" "${MMI_TRAIN:-n/a}"
+printf "  %-32s %s\n" "MU software version:" "${MMI_SW_VERSION:-n/a}"
 
-MU_VERSION="$(sed -n 's/^version = //p' /etc/version/MainUnit-version.txt 2>/dev/null | head -1)"
-printf "  %-32s %s\n" "MU software version:" "${MU_VERSION:-n/a}"
-
-MU_VARIANT="$(sed -n 's,^<VariantName>,,;s,</VariantName>\r\?$,,p' /etc/mmi3g-srv-starter.cfg 2>/dev/null | head -1)"
-printf "  %-32s %s\n" "MU variant:" "${MU_VARIANT:-n/a}"
+# The srv-starter variant tag, where the file has one (the 9302's has none).
+MU_VARIANT=""
+if [ -f /etc/mmi3g-srv-starter.cfg ]; then
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        case "$_l" in
+            *'<VariantName>'*) _l="${_l#*'<VariantName>'}"; MU_VARIANT="${_l%%'</VariantName>'*}"; break ;;
+        esac
+    done < /etc/mmi3g-srv-starter.cfg
+fi
+printf "  %-32s %s\n" "MU variant:" "${MU_VARIANT:-not set}"
 
 HW_SAMPLE="$([ -f /etc/hwSample ] && cat /etc/hwSample 2>/dev/null)"
 printf "  %-32s %s\n" "MU hwSample:" "${HW_SAMPLE:-n/a}"

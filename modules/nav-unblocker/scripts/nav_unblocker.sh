@@ -48,16 +48,17 @@ else
     MMI_VARIANT="UNKNOWN"
     for f in /etc/pci-3g_*.cfg; do
         [ -f "$f" ] || continue
-        VID="$(echo "$f" | sed -n 's,^/etc/pci-3g_\([0-9]*\)\.cfg$,\1,p')"
+        VID="${f#/etc/pci-3g_}"; VID="${VID%.cfg}"
         case "$VID" in
-            9304) MMI_VARIANT="MMI3G_BASIC" ;;
+            9302|9304) MMI_VARIANT="MMI3G_BASIC" ;;
             9308) MMI_VARIANT="MMI3G_HIGH" ;;
             9411|9436|9478) MMI_VARIANT="MMI3GP" ;;
         esac
         break
     done
     MMI_TRAIN="$(cat /dev/shmem/sw_trainname.txt 2>/dev/null)"
-    [ -z "$MMI_TRAIN" ] && MMI_TRAIN="$(sloginfo -m 10000 -s 5 2>/dev/null | sed -n 's/^.* +++ Train //p' | sed -n 1p)"
+    [ -z "$MMI_TRAIN" ] && MMI_TRAIN="$(sloginfo -m 10000 -s 5 2>/dev/null | while IFS= read -r _l; do
+        case "$_l" in (*'+++ Train '*) echo "${_l##*'+++ Train '}"; break ;; esac; done)"
     if [ "$MMI_VARIANT" = "MMI3GP" ] && echo "$MMI_TRAIN" | grep -q "_VW_"; then
         MMI_VARIANT="RNS850"
     fi

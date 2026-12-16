@@ -1,6 +1,6 @@
 {
     "name": "gauges-dashboard",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Live vehicle telemetry dashboard - battery voltage, GPS status, system info with data logging to SD card",
     "author": "dspl1236",
     "prereq": "gem-activator",

@@ -50,9 +50,9 @@ class PremodBackupTests(unittest.TestCase):
         (persist / 'Splashscreen.png').symlink_to(self.unit / 'lsd' / 'lsd.sh')
         (self.unit / 'sw_trainname.txt').write_text('HN+R_US_AU_K0942_3\n')
 
-    def run_it(self, extra_path=None):
-        path = f'{extra_path}:' if extra_path else ''
-        env = {'PATH': f'{path}/usr/bin:/bin', 'MMI_COPY_BUDGET': '5'}
+    def run_it(self, extra_path=None, path=None):
+        prefix = f'{extra_path}:' if extra_path else ''
+        env = {'PATH': path or f'{prefix}/usr/bin:/bin', 'MMI_COPY_BUDGET': '5'}
         out = subprocess.run([os.environ.get('MMI_TEST_SHELL', '/bin/sh'), str(self.script), str(self.sd)],
                              capture_output=True, text=True, timeout=60, env=env)
         backups = list((self.sd / 'var' / 'premod-backup').iterdir())
@@ -73,6 +73,38 @@ class PremodBackupTests(unittest.TestCase):
         self.assertIn('train: HN+R_US_AU_K0942_3\n', log)
         self.assertTrue(log.endswith('RESULT: OK\n'), log)
         self.assertIn('[premod-backup] RESULT: OK', out.stdout)
+
+    def test_a_3g_basic_without_sed(self):
+        # A 3G Basic 9302 (issue #59): no sed, and no sw_trainname.txt, so the
+        # train comes from sloginfo through platform.sh (on every card).
+        (self.unit / 'sw_trainname.txt').unlink()
+        common = self.sd / 'scripts' / 'common'
+        common.mkdir(parents=True)
+        (common / 'platform.sh').write_bytes((SOURCE.parents[3] / 'core' / 'platform.sh').read_bytes())
+        root = Path(self.tmp.name)
+        stubs = root / 'stubs'
+        stubs.mkdir()
+        (stubs / 'sloginfo').write_text('#!/bin/sh\necho "x 5 10000 0 pid 86047: +++ Train BBT_EU_P0029_D1     "\n')
+        (stubs / 'sloginfo').chmod(0o755)
+        tools = root / 'tools'
+        tools.mkdir()
+        for d in ('/usr/bin', '/bin', '/usr/sbin', '/sbin'):
+            if os.path.isdir(d):
+                for name in os.listdir(d):
+                    if name not in ('sed', 'awk', 'gawk', 'mawk', 'nawk') and not os.path.lexists(tools / name):
+                        os.symlink(os.path.join(d, name), tools / name)
+        out, backup = self.run_it(path=f'{stubs}:{tools}')
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('train: BBT_EU_P0029_D1\n', log)
+        self.assertTrue(log.endswith('RESULT: OK\n'), log)
+        checksums = (backup / 'checksums.txt').read_text().splitlines()
+        self.assertTrue(checksums, 'no checksums written')
+        self.assertTrue(all(line.split(' ', 1)[0] in ('lsd.sh', 'engdefs', 'HBpersistence')
+                            for line in checksums), checksums)
+        self.assertIn('[premod-backup] train: BBT_EU_P0029_D1\n', out.stdout)
+        self.assertIn('[premod-backup] RESULT: OK\n', out.stdout)
+        self.assertNotIn('not found', out.stdout + out.stderr + log)
 
     def test_links_are_listed_not_copied(self):
         out, backup = self.run_it()

@@ -157,6 +157,8 @@ class SystemInfoRobustnessTests(unittest.TestCase):
         for text in (report, result.stderr):
             self.assertNotRegex(text, r"\b(sed|awk)\b[^\n]*not found")
         self.assertIn("Train: TEST_EU_P0029_D1", report)
+        # no <VariantName> (the 9302's srv-starter.cfg has none): says so
+        self.assertIn("  srv-starter variant: not set\n", report)
         self.assertIn("/usr/sbin/io-pkt-v4", report)       # programs, not PIDs
         self.assertNotRegex(report, r"(?m)^4098$")
         # section 22: the Wi-Fi files (absent on a host) and the end after it

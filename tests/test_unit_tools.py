@@ -3,8 +3,11 @@
 The tool list was probed on a real MMI 3G+ (Audi A6, K0942_3) on 2026-11-27:
 most POSIX tools are absent (no awk, head, tail, cut, tr, find, xargs, wc...).
 core/platform.sh supplies stand-ins for some of them, so a script may use those
-only if it sources platform.sh. The stand-ins themselves are run here with
-nothing but the unit's tools on PATH, under bash, dash and (when installed) mksh."""
+only if it sources platform.sh. An MMI 3G Basic 9302 has no sed either (issue
+#59), so the core scripts and every module whose module.json lists MMI3G may
+not call it. The stand-ins themselves are run here with nothing but the unit's
+tools on PATH, under bash, dash and (when installed) mksh."""
+import json
 from pathlib import Path
 import re
 import shutil
@@ -41,11 +44,30 @@ KNOWN_GAPS = {
     # ^ legacy HTTP stand-in: also shadows $PATH with the request path.
     'modules/jvm-extract/scripts/jvm_extract.sh': {'dd', 'od', 'strings'},
     'modules/long-coding/scripts/coding_changelog.sh': {'diff'},
+    'core/run_persistent_shell.sh': {'sed'},
+    # ^ referenced by nothing: no card or module runs it.
 }
 
-USE = re.compile(
-    r'(?:^|[|;&(`]|\$\(|\bthen\b|\bdo\b|\belse\b|&&|\|\|)\s*'
-    r'(?:(?:mmi_)?run_bounded\s+\S+\s+)?(' + '|'.join(sorted(UNIT_LACKS)) + r')(?=\s|$|\))')
+
+def use_pattern(tools):
+    return re.compile(
+        r'(?:^|[|;&(`]|\$\(|\bthen\b|\bdo\b|\belse\b|&&|\|\|)\s*'
+        r'(?:(?:mmi_)?run_bounded\s+\S+\s+)?(' + '|'.join(sorted(tools)) + r')(?=\s|$|\))')
+
+
+USE = use_pattern(UNIT_LACKS)
+# Where a 3G Basic runs the script: sed is missing too.
+USE_ON_BASIC = use_pattern(UNIT_LACKS | (UNIT_HAS - BASIC_9302_HAS))
+
+
+def runs_on_basic(rel):
+    """The core scripts run on every unit; a module's scripts run on a 3G
+    Basic when its module.json lists MMI3G (the 3G Basic and High)."""
+    parts = rel.split('/')
+    if parts[0] != 'modules':
+        return True
+    meta = json.loads((REPO_ROOT / 'modules' / parts[1] / 'module.json').read_text(encoding='utf-8'))
+    return 'MMI3G' in meta.get('compatible', [])
 
 
 def on_unit_scripts():
@@ -56,14 +78,14 @@ def on_unit_scripts():
     return sorted(paths)
 
 
-def tools_used(text):
+def tools_used(text, use=USE):
     used = set()
     for line in text.splitlines():
         s = line.strip()
         if s.startswith('#'):
             continue
         s = re.sub(r'^(echo|print|say|log)\s+"[^"]*"', '', s)
-        used.update(m.group(1) for m in USE.finditer(s))
+        used.update(m.group(1) for m in use.finditer(s))
     return used
 
 
@@ -87,19 +109,91 @@ class UnitToolUse(unittest.TestCase):
             rel = path.relative_to(REPO_ROOT).as_posix()
             text = path.read_text(encoding='utf-8', errors='replace')
             sources = 'platform.sh' in text
-            bad = {t for t in tools_used(text) if not (sources and t in shims)}
+            use = USE_ON_BASIC if runs_on_basic(rel) else USE
+            bad = {t for t in tools_used(text, use) if not (sources and t in shims)}
             gaps = KNOWN_GAPS.get(rel, set())
             if bad & gaps:
                 seen_gaps[rel] = bad & gaps
             for tool in sorted(bad - gaps):
-                why = ('source scripts/common/platform.sh' if tool in shims
-                       else 'the unit has no stand-in for it')
+                if tool in shims:
+                    why = 'source scripts/common/platform.sh'
+                elif tool in UNIT_HAS:
+                    why = 'a 3G Basic 9302 has none (issue #59): use plain shell'
+                else:
+                    why = 'the unit has no stand-in for it'
                 problems.append(f'{rel}: uses {tool} ({why})')
         self.assertEqual(problems, [], '\n' + '\n'.join(problems))
         # A gap that was fixed should leave the list too.
         stale = {k: v - seen_gaps.get(k, set()) for k, v in KNOWN_GAPS.items()}
         stale = {k: v for k, v in stale.items() if v}
         self.assertEqual(stale, {}, 'remove fixed entries from KNOWN_GAPS')
+
+    def test_sed_counts_where_a_3g_basic_runs_the_script(self):
+        line = 'v=$(echo "$f" | sed -n p)'
+        self.assertEqual(tools_used(line, USE_ON_BASIC), {'sed'})
+        self.assertEqual(tools_used(line), set())
+        self.assertTrue(runs_on_basic('modules/quick-health/scripts/quick_health.sh'))
+        self.assertTrue(runs_on_basic('core/uninstall.sh'))
+        self.assertFalse(runs_on_basic('modules/wifi-sta/payload/sta-mode.sh'))   # MMI3G+ only
+
+
+def ksh_substitutions(text):
+    """(line, text) of each $( ... ) as the unit's ksh delimits it. It is
+    pdksh-based, and pdksh ends $( by counting parentheses (minding quotes and
+    backslashes, not case syntax), so a case pattern without its optional
+    leading "(" ends the substitution early. mksh in CI parses it properly and
+    would not notice."""
+    i, n, sq, dq = 0, len(text), False, False
+    while i < n:
+        c = text[i]
+        if sq:
+            sq = c != "'"
+        elif c == '\\':
+            i += 1
+        elif c == "'" and not dq:
+            sq = True
+        elif c == '"':
+            dq = not dq
+        elif c == '#' and not dq and (i == 0 or text[i - 1] in ' \t\n;'):
+            i = text.find('\n', i)
+            if i < 0:
+                break
+        elif text.startswith('$(', i) and not text.startswith('$((', i):
+            j, depth, state = i + 2, 1, 'plain'
+            while j < n and depth:
+                ch = text[j]
+                if state == 'plain':
+                    depth += {'(': 1, ')': -1}.get(ch, 0)
+                    state = {'\\': 'escape', '"': 'dq', "'": 'sq'}.get(ch, 'plain')
+                elif state == 'escape':
+                    state = 'plain'
+                elif state == 'dq':
+                    state = {'\\': 'dq-escape', '"': 'plain'}.get(ch, 'dq')
+                elif state == 'dq-escape':
+                    state = 'dq'
+                elif ch == "'":
+                    state = 'plain'
+                j += 1
+            yield text.count('\n', 0, i) + 1, text[i + 2:j - 1]
+            i += 1   # nested substitutions are looked at too
+        i += 1
+
+
+class UnitKshParsing(unittest.TestCase):
+    def test_a_case_inside_a_command_substitution_keeps_its_leading_paren(self):
+        problems = []
+        for path in on_unit_scripts():
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            for line, body in ksh_substitutions(path.read_text(encoding='utf-8', errors='replace')):
+                if re.search(r'\bcase\b', body) and not re.search(r'\besac\b', body):
+                    problems.append(f'{rel}:{line}: write the case pattern as (pattern)')
+        self.assertEqual(problems, [], '\n' + '\n'.join(problems))
+
+    def test_the_check_finds_a_pattern_without_its_paren(self):
+        cut = 'x="$(cmd | while read -r l; do case "$l" in *a*) echo "$l" ;; esac; done)"\n'
+        whole = cut.replace('in *a*)', 'in (*a*)')
+        self.assertNotIn('esac', [b for _, b in ksh_substitutions(cut)][0])
+        self.assertIn('esac', [b for _, b in ksh_substitutions(whole)][0])
 
 
 FIND_ABS = re.compile(r'(?:^|[|;&(`]|\$\()\s*(?:(?:mmi_)?run_bounded\s+\S+\s+)?find\s+("?/[^\s"]*)')
@@ -189,6 +283,13 @@ chk slog-train-blanks "[$(printf 'x 5 10000 0 pid 86047: +++ Train BBT_EU_P0029_
 chk slog-none "$(echo 'nothing here' | _mmi_slog_train)" ""
 printf 'name = MainUnit\nversion = 0109\nversion = 9999\n' > "$T/mu.txt"
 chk mu-version "$(_mmi_mu_version "$T/mu.txt")" "0109"
+mkdir -p "$T/c1" "$T/c2"
+: > "$T/c2/toolkit-card.txt"
+chk card-toolkit "$(mmi_report_card "$T/c0" "$T/c1" "$T/c2")" "$T/c2"
+chk card-basic-toolkit "$(MMI_VARIANT=MMI3G_BASIC; mmi_report_card "$T/c1" "$T/c2")" "$T/c2"
+rm "$T/c2/toolkit-card.txt"
+chk card-first "$(MMI_VARIANT=MMI3GP; mmi_report_card "$T/c0" "$T/c1" "$T/c2")" "$T/c1"
+chk card-basic-none "$(MMI_VARIANT=MMI3G_BASIC; mmi_report_card "$T/c0" "$T/c1" "$T/c2")" ""
 echo "RESULT pass=$P fail=$F"
 '''
 

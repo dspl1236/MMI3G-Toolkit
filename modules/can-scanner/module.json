@@ -1,6 +1,6 @@
 {
     "name": "can-scanner",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "GEM screens that sweep per 3 address ranges, plus shared-memory and syslog dumps to the card. per 3 holds the IOC's own values (coding, device list, battery voltage, fibre temperature), not CAN traffic, so it will not find RPM, boost or coolant.",
     "author": "dspl1236",
     "status": "ready",

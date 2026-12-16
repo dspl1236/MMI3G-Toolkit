@@ -29,6 +29,9 @@
 #                     pushes a real time.
 #   mmi_logstamp      YYYYMMDD-HHMMSS string suitable for filenames,
 #                     using the same getTime-preferred source.
+#   mmi_report_card   the card a GEM-button script saves to: the Toolkit
+#                     card (toolkit-card.txt) first, and never a 3G Basic's
+#                     other card, which can hold its navigation.
 #
 # Corrections from DrGER2 review (2026-04):
 #   * /etc/pci-3g_XXXX.cfg is the authoritative variant identifier
@@ -675,6 +678,23 @@ mmi_logstamp() {
     fi
     # Fall through: QNX date (may be since-boot on a cold MMI)
     date +%Y%m%d-%H%M%S 2>/dev/null
+}
+
+# mmi_report_card SLOT...: the card a script started from a GEM button saves
+# to. First the Toolkit card: the slot holding toolkit-card.txt, which both
+# card builders write. Without one, the first slot with a card, except on a
+# 3G Basic, whose navigation can be on the other SD card: there it prints
+# nothing and fails, so the script asks for the Toolkit card instead.
+mmi_report_card() {
+    local _c
+    for _c in "$@"; do
+        [ -f "${_c}/toolkit-card.txt" ] && { _mmi_pl "${_c}"; return 0; }
+    done
+    [ "${MMI_VARIANT}" = MMI3G_BASIC ] && return 1
+    for _c in "$@"; do
+        [ -d "${_c}" ] && { _mmi_pl "${_c}"; return 0; }
+    done
+    return 1
 }
 
 # Reclaim interlock helpers. mmi3g-flashctl runs F3S garbage collection

@@ -1,6 +1,6 @@
 {
     "name": "long-coding",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Display current long-coding / adaptation values for each configurable MMI feature. Read-only display module — for safe editing use VCDS or ODIS.",
     "author": "dspl1236",
     "status": "alpha",

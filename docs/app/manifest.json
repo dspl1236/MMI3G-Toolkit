@@ -142,15 +142,15 @@
                 },
                 {
                     "path": "scripts/scan_log.sh",
-                    "size": 3637
+                    "size": 4127
                 },
                 {
                     "path": "scripts/scan_shmem.sh",
-                    "size": 2703
+                    "size": 3193
                 },
                 {
                     "path": "scripts/scanner_install.sh",
-                    "size": 6045
+                    "size": 6121
                 }
             ]
         },
@@ -323,15 +323,15 @@
                 },
                 {
                     "path": "scripts/game_install.sh",
-                    "size": 4520
+                    "size": 4596
                 },
                 {
                     "path": "scripts/game_loader.sh",
-                    "size": 5586
+                    "size": 5662
                 },
                 {
                     "path": "scripts/launch_game.sh",
-                    "size": 2589
+                    "size": 2836
                 }
             ]
         },
@@ -373,7 +373,7 @@
                 },
                 {
                     "path": "scripts/diskinfo.sh",
-                    "size": 2393
+                    "size": 2829
                 },
                 {
                     "path": "scripts/dnscheck.sh",
@@ -381,7 +381,7 @@
                 },
                 {
                     "path": "scripts/fullreport.sh",
-                    "size": 3383
+                    "size": 3819
                 },
                 {
                     "path": "scripts/ifconfig.sh",
@@ -389,11 +389,11 @@
                 },
                 {
                     "path": "scripts/netstatus.sh",
-                    "size": 2492
+                    "size": 2928
                 },
                 {
                     "path": "scripts/proclist.sh",
-                    "size": 2174
+                    "size": 2610
                 },
                 {
                     "path": "scripts/routetable.sh",
@@ -401,11 +401,11 @@
                 },
                 {
                     "path": "scripts/snapshot.sh",
-                    "size": 3504
+                    "size": 3887
                 },
                 {
                     "path": "scripts/syslog.sh",
-                    "size": 2153
+                    "size": 2589
                 }
             ]
         },
@@ -800,7 +800,7 @@
                 },
                 {
                     "path": "scripts/jvm_extract.sh",
-                    "size": 15299
+                    "size": 15375
                 }
             ]
         },
@@ -842,15 +842,15 @@
                 },
                 {
                     "path": "scripts/coding_changelog.sh",
-                    "size": 3212
+                    "size": 3782
                 },
                 {
                     "path": "scripts/coding_dump.sh",
-                    "size": 7892
+                    "size": 8746
                 },
                 {
                     "path": "scripts/coding_install.sh",
-                    "size": 4656
+                    "size": 4732
                 }
             ]
         },
@@ -955,15 +955,15 @@
                 },
                 {
                     "path": "scripts/nav_restore.sh",
-                    "size": 4668
+                    "size": 4744
                 },
                 {
                     "path": "scripts/nav_status.sh",
-                    "size": 4778
+                    "size": 4854
                 },
                 {
                     "path": "scripts/nav_unblocker.sh",
-                    "size": 8024
+                    "size": 8078
                 }
             ]
         },
@@ -1163,7 +1163,7 @@
                 },
                 {
                     "path": "scripts/premod_backup.sh",
-                    "size": 4846
+                    "size": 5710
                 }
             ]
         },
@@ -1193,7 +1193,7 @@
                 },
                 {
                     "path": "scripts/quick_health.sh",
-                    "size": 5332
+                    "size": 7552
                 }
             ]
         },
@@ -1256,11 +1256,11 @@
                 },
                 {
                     "path": "scripts/splash_install.sh",
-                    "size": 4999
+                    "size": 5075
                 },
                 {
                     "path": "scripts/splash_restore.sh",
-                    "size": 3099
+                    "size": 3175
                 }
             ]
         },
@@ -1290,7 +1290,7 @@
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 33736
+                    "size": 33745
                 }
             ]
         },
