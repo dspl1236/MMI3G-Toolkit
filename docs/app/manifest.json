@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-14",
+    "generated": "2026-12-16",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -1398,7 +1398,7 @@
             "files": [
                 {
                     "path": "README.md",
-                    "size": 16530
+                    "size": 16937
                 },
                 {
                     "path": "module.json",
@@ -1519,6 +1519,10 @@
                 {
                     "path": "source/mmi3g-wifi-sta-c242251.tar.gz",
                     "size": 491575
+                },
+                {
+                    "path": "tools/hotspot-conf.html",
+                    "size": 12115
                 }
             ]
         }

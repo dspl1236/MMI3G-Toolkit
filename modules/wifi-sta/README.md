@@ -146,12 +146,18 @@ Wi-Fi lose it while the station runs. To get the access point back, press
 ## Use
 
 1. **Enable the GEM** (see gem-activator) if it is not already enabled.
-2. **Make `hotspot.conf`.** Copy `wifi-sta/hotspot.conf.example` on the
-   built card to `wifi-sta/hotspot.conf`, and put in your hotspot's name.
-   For the key, run `wpa_passphrase "Hotspot name" "passphrase"` on a
-   computer and copy its `psk=<64 hex digits>` line. The file holds 1 to
-   4 networks, each with `ssid=`, `psk=` and `key_mgmt=WPA-PSK` (see
-   "More than one network").
+2. **Make `hotspot.conf`.** The web builder makes it: pick wifi-sta and
+   enter your hotspot's name and passphrase (up to 4 networks). It writes
+   `wifi-sta/hotspot.conf` onto the card with only the derived keys.
+   Building the card by hand or with the command line? Download
+   [tools/hotspot-conf.html](tools/hotspot-conf.html) and open it in a
+   browser on your computer: it makes the file offline for one network,
+   in English or Slovak. Or copy `wifi-sta/hotspot.conf.example` on the
+   built card to `wifi-sta/hotspot.conf`, put in your hotspot's name, and
+   for the key run `wpa_passphrase "Hotspot name" "passphrase"` and copy
+   its `psk=<64 hex digits>` line. The file holds 1 to 4 networks, each
+   with `ssid=`, `psk=` and `key_mgmt=WPA-PSK` (see "More than one
+   network").
 3. **Run the card.** Boot the unit fully, insert the card, and wait for
    the done screen. Read `var/install-*.log` on the card: it must end with
    `[wifi-sta] RESULT: OK, installed.` The installer deletes
