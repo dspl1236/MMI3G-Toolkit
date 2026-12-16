@@ -142,11 +142,11 @@
                 },
                 {
                     "path": "scripts/scan_log.sh",
-                    "size": 3713
+                    "size": 4127
                 },
                 {
                     "path": "scripts/scan_shmem.sh",
-                    "size": 2779
+                    "size": 3193
                 },
                 {
                     "path": "scripts/scanner_install.sh",
@@ -373,7 +373,7 @@
                 },
                 {
                     "path": "scripts/diskinfo.sh",
-                    "size": 2394
+                    "size": 2829
                 },
                 {
                     "path": "scripts/dnscheck.sh",
@@ -381,7 +381,7 @@
                 },
                 {
                     "path": "scripts/fullreport.sh",
-                    "size": 3384
+                    "size": 3819
                 },
                 {
                     "path": "scripts/ifconfig.sh",
@@ -389,11 +389,11 @@
                 },
                 {
                     "path": "scripts/netstatus.sh",
-                    "size": 2493
+                    "size": 2928
                 },
                 {
                     "path": "scripts/proclist.sh",
-                    "size": 2175
+                    "size": 2610
                 },
                 {
                     "path": "scripts/routetable.sh",
@@ -401,11 +401,11 @@
                 },
                 {
                     "path": "scripts/snapshot.sh",
-                    "size": 3505
+                    "size": 3887
                 },
                 {
                     "path": "scripts/syslog.sh",
-                    "size": 2154
+                    "size": 2589
                 }
             ]
         },
@@ -842,11 +842,11 @@
                 },
                 {
                     "path": "scripts/coding_changelog.sh",
-                    "size": 3288
+                    "size": 3782
                 },
                 {
                     "path": "scripts/coding_dump.sh",
-                    "size": 8228
+                    "size": 8746
                 },
                 {
                     "path": "scripts/coding_install.sh",

@@ -283,6 +283,13 @@ chk slog-train-blanks "[$(printf 'x 5 10000 0 pid 86047: +++ Train BBT_EU_P0029_
 chk slog-none "$(echo 'nothing here' | _mmi_slog_train)" ""
 printf 'name = MainUnit\nversion = 0109\nversion = 9999\n' > "$T/mu.txt"
 chk mu-version "$(_mmi_mu_version "$T/mu.txt")" "0109"
+mkdir -p "$T/c1" "$T/c2"
+: > "$T/c2/toolkit-card.txt"
+chk card-toolkit "$(mmi_report_card "$T/c0" "$T/c1" "$T/c2")" "$T/c2"
+chk card-basic-toolkit "$(MMI_VARIANT=MMI3G_BASIC; mmi_report_card "$T/c1" "$T/c2")" "$T/c2"
+rm "$T/c2/toolkit-card.txt"
+chk card-first "$(MMI_VARIANT=MMI3GP; mmi_report_card "$T/c0" "$T/c1" "$T/c2")" "$T/c1"
+chk card-basic-none "$(MMI_VARIANT=MMI3G_BASIC; mmi_report_card "$T/c0" "$T/c1" "$T/c2")" ""
 echo "RESULT pass=$P fail=$F"
 '''
 

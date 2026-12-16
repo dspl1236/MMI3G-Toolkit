@@ -42,16 +42,24 @@ else
     mmi_getTime() {
         if command -v getTime >/dev/null 2>&1; then getTime 2>/dev/null; else date +%s 2>/dev/null; fi
     }
+    # The card to save to: see mmi_report_card in platform.sh
+    mmi_report_card() {
+        for _c in "$@"; do [ -f "$_c/toolkit-card.txt" ] && { echo "$_c"; return 0; }; done
+        [ "$MMI_VARIANT" = MMI3G_BASIC ] && return 1
+        for _c in "$@"; do [ -d "$_c" ] && { echo "$_c"; return 0; }; done
+        return 1
+    }
 fi
 # --- end platform.sh source ---
 
-SDPATH="${1:-/fs/sda1}"
-for sd in /fs/sda1 /fs/sda0 /fs/sd1 /fs/sd0; do
-    if [ -d "$sd" ]; then
-        SDPATH=$sd
-        break
-    fi
-done
+# The card passed in, else the Toolkit card (mmi_report_card: never a 3G
+# Basic's navigation card)
+SDPATH="$1"
+[ -n "$SDPATH" ] || SDPATH="$(mmi_report_card /fs/sda1 /fs/sda0 /fs/sd1 /fs/sd0)"
+if [ -z "$SDPATH" ]; then
+    echo "No Toolkit card found: insert the card you built and try again"
+    exit 1
+fi
 
 CODINGDIR="${SDPATH}/var/coding"
 if [ ! -d "$CODINGDIR" ]; then
