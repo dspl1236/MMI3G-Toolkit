@@ -5,6 +5,7 @@ Set MMI_TEST_SHELL to a Korn/POSIX shell to exercise a specific
 interpreter (defaults to /bin/sh)."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import time
@@ -138,27 +139,122 @@ class PremodBackupTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn(f'absent: {self.unit}/engdefs\n', (backup / 'backup.log').read_text())
 
+    def corrupting_cp(self, only=None, once=False):
+        """A cp that copies, then appends to the copy: every file, or only
+        files matching `only`; with `once`, only the first time."""
+        mark = Path(self.tmp.name) / 'corrupted-once'
+        when = f'case "$1" in {only}) ;; *) exit 0 ;; esac\n' if only else ''
+        if once:
+            when += f'[ -f "{mark}" ] && exit 0\ntouch "{mark}"\n'
+        cp = self.bin / 'cp'
+        cp.write_text('#!/bin/sh\nfor last; do :; done\n/bin/cp "$@" || exit $?\n'
+                      + when + 'echo tampered >> "$last"\nexit 0\n')
+        cp.chmod(0o755)
+
+    def padded_cksum(self):
+        """QNX's cksum pads the size column; this one does the same."""
+        real = shutil.which('cksum')
+        self.assertTrue(real, 'no cksum on this host')
+        cksum = self.bin / 'cksum'
+        cksum.write_text(f'#!/bin/sh\n{real} "$@" | while read -r s b rest; do\n'
+                         '    printf \'%s %10s%s\\n\' "$s" "$b" "${rest:+ $rest}"\ndone\n')
+        cksum.chmod(0o755)
+
     def test_a_copy_that_differs_fails_the_run(self):
-        corrupting_cp = self.bin / 'cp'
-        corrupting_cp.write_text('#!/bin/sh\n/bin/cp "$@" && for last; do :; done; '
-                                 '[ -f "$last" ] && echo tampered >> "$last"; exit 0\n')
-        corrupting_cp.chmod(0o755)
+        self.corrupting_cp()
         out, backup = self.run_it(extra_path=self.bin)
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         log = (backup / 'backup.log').read_text()
-        self.assertIn('FAILED: ', log)
         self.assertIn('RESULT: FAILED (3)\n', log)
-        # the reason names the first file that differs
-        self.assertIn(f'FAILED: {self.unit}/lsd/lsd.sh -> lsd.sh (checksum differs: lsd.sh;', log)
-        self.assertIn('(checksum differs: engdefs/Main.esd;', log)
-        self.assertIn('(checksum differs: HBpersistence/DBGModeActive;', log)
-        self.assertFalse(list(backup.glob('.*-sums.txt')), 'the comparison lists are removed')
+        # the reason names the first file that differs, with both checksums,
+        # after one more try
+        self.assertRegex(log, rf'FAILED: {self.unit}/lsd/lsd\.sh -> lsd\.sh \(copy differs: lsd\.sh '
+                              r'\(source \d+ \d+, copy \d+ \d+\);')
+        self.assertIn('(copy differs: engdefs/Main.esd (source ', log)
+        self.assertIn('(copy differs: HBpersistence/DBGModeActive (source ', log)
+        self.assertIn('  retry: lsd.sh (the copy differs from the source)\n', log)
+        self.assertFalse(list(backup.glob('.*')), 'no working lists left on the card')
+
+    def test_a_bad_copy_is_copied_once_more(self):
+        self.corrupting_cp(only='*a.fsc', once=True)
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('  retry: HBpersistence/FSC/a.fsc (the copy differs from the source)\n', log)
+        self.assertTrue(log.endswith('RESULT: OK\n'), log)
+        self.assertEqual((backup / 'HBpersistence' / 'FSC' / 'a.fsc').read_bytes(), b'\x00\x01')
+
+    def test_a_file_changed_while_copied_is_copied_again(self):
+        # Issue #59: DataPST.db, a live database, changed during the backup.
+        db = self.unit / 'efs-persist' / 'DataPST.db'
+        db.write_bytes(b'SQLite format 3\x00' + b'\x01' * 64)
+        mark = Path(self.tmp.name) / 'changed-once'
+        self.fake_cp(f'case "$1" in *DataPST.db) [ -f "{mark}" ] || '
+                     f'{{ echo change >> "$1"; touch "{mark}"; }} ;; esac')
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertEqual(log.count('  retry: HBpersistence/DataPST.db (changed while copying)\n'), 1, log)
+        self.assertTrue(log.endswith('RESULT: OK\n'), log)
+        self.assertEqual((backup / 'HBpersistence' / 'DataPST.db').read_bytes(), db.read_bytes())
+        self.assertIn(' ./DataPST.db\n', (backup / 'checksums.txt').read_text())
+
+    def test_a_file_that_changes_on_every_copy_has_its_own_reason(self):
+        db = self.unit / 'efs-persist' / 'DataPST.db'
+        db.write_bytes(b'SQLite format 3\x00')
+        self.fake_cp('case "$1" in *DataPST.db) echo change >> "$1" ;; esac')
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertEqual(log.count('  retry: HBpersistence/DataPST.db (changed while copying)\n'), 2, log)
+        self.assertIn(f'FAILED: {self.unit}/HBpersistence -> HBpersistence '
+                      '(source kept changing: HBpersistence/DataPST.db (3 tries);', log)
+        self.assertNotIn('copy differs', log)
+        self.assertTrue(log.endswith('RESULT: FAILED (1)\n'), log)
+        # the walk went on, and the files that were verified are listed
+        checksums = (backup / 'checksums.txt').read_text()
+        self.assertIn(' ./FSC/a.fsc\n', checksums)
+        self.assertNotIn('DataPST.db', checksums)
+
+    def test_padded_cksum_output_stays_out_of_the_lists(self):
+        self.padded_cksum()
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertRegex(log, rf'ok: {self.unit}/HBpersistence -> HBpersistence \(3 files, 3 bytes, \d+ s\)\n')
+        checksums = (backup / 'checksums.txt').read_text()
+        self.assertIn(' ./FSC/a.fsc\n', checksums)
+        self.assertNotIn('  ', checksums)
+
+    def test_padded_cksum_output_stays_out_of_a_reason(self):
+        self.padded_cksum()
+        self.corrupting_cp(only='*a.fsc')
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertRegex(log, r'\(copy differs: HBpersistence/FSC/a\.fsc \(source \d+ 2, copy \d+ \d+\);')
+
+    def test_files_removed_or_added_during_the_walk(self):
+        # A file the unit removes after the walk listed it is noted, not a
+        # failure; one it adds to a folder already listed is left out.
+        persist = self.unit / 'efs-persist'
+        (persist / 'zz_gone.log').write_text('soon gone\n')
+        self.fake_cp(f'case "$1" in *DBGModeActive) rm -f "{persist}/zz_gone.log"; '
+                     f'echo new > "{persist}/new_after.txt" ;; esac')
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('  gone: HBpersistence/zz_gone.log (removed while backing up)\n', log)
+        self.assertFalse((backup / 'HBpersistence' / 'zz_gone.log').exists())
+        self.assertFalse((backup / 'HBpersistence' / 'new_after.txt').exists())
+        self.assertRegex(log, rf'ok: {self.unit}/HBpersistence -> HBpersistence \(3 files, 3 bytes, \d+ s\)\n')
+        self.assertTrue(log.endswith('RESULT: OK\n'), log)
 
     def test_ok_lines_give_files_bytes_and_seconds(self):
         out, backup = self.run_it()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         log = (backup / 'backup.log').read_text()
-        self.assertIn('copy budget: 5 s per file\n', log)
+        self.assertIn('copy budget: 5 s per file, up to 3 copies of a file the unit changes\n', log)
         lsd = len((self.unit / 'lsd' / 'lsd.sh').read_bytes())
         self.assertRegex(log, rf'ok: {self.unit}/lsd/lsd\.sh -> lsd\.sh \(1 file, {lsd} bytes, \d+ s\)\n')
         # DBGModeActive (0 bytes), .hidden (1) and FSC/a.fsc (2); links and boardbook left out
