@@ -39,11 +39,17 @@ class WebBundleFileParityTests(unittest.TestCase):
             'lib/running.bin',
             'lib/done.bin',
             'lib/failed.bin',
+            # a 3G Basic's half-size screens (issue #59)
+            'lib/basic/running.png',
+            'lib/basic/done.png',
+            'lib/basic/failed.png',
         }
 
         if 'gem-activator' in selected:
             files.add('lib/gem_enabled.png')
             files.add('lib/gem_disabled.png')
+            files.add('lib/basic/gem_enabled.png')
+            files.add('lib/basic/gem_disabled.png')
 
         for mod_name in selected:
             meta = self.manifest['modules'][mod_name]

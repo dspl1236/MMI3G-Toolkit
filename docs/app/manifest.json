@@ -1,5 +1,5 @@
 {
-    "generated": "2026-12-16",
+    "generated": "2026-12-17",
     "branch": "main",
     "raw_url_base": "https://raw.githubusercontent.com/dspl1236/MMI3G-Toolkit/main/",
     "core_files": {
@@ -15,7 +15,12 @@
         "lib_done_bin": "core/lib/done.bin",
         "lib_failed_bin": "core/lib/failed.bin",
         "lib_gem_enabled_png": "core/lib/gem_enabled.png",
-        "lib_gem_disabled_png": "core/lib/gem_disabled.png"
+        "lib_gem_disabled_png": "core/lib/gem_disabled.png",
+        "lib_basic_running_png": "core/lib/basic/running.png",
+        "lib_basic_done_png": "core/lib/basic/done.png",
+        "lib_basic_failed_png": "core/lib/basic/failed.png",
+        "lib_basic_gem_enabled_png": "core/lib/basic/gem_enabled.png",
+        "lib_basic_gem_disabled_png": "core/lib/basic/gem_disabled.png"
     },
     "modules": {
         "can-diag": {
@@ -472,7 +477,7 @@
                 },
                 {
                     "path": "module.json",
-                    "size": 1352
+                    "size": 1480
                 },
                 {
                     "path": "scripts/gem_disable.sh",
@@ -480,7 +485,7 @@
                 },
                 {
                     "path": "scripts/gem_enable.sh",
-                    "size": 3806
+                    "size": 4058
                 },
                 {
                     "path": "scripts/gem_status.sh",
@@ -1159,11 +1164,11 @@
             "files": [
                 {
                     "path": "module.json",
-                    "size": 1214
+                    "size": 1589
                 },
                 {
                     "path": "scripts/premod_backup.sh",
-                    "size": 5710
+                    "size": 9874
                 }
             ]
         },
@@ -1277,7 +1282,7 @@
             "prebuilt_zip": null,
             "script_dir": "/scripts/SystemInfo",
             "installs_to_flash": false,
-            "exit_code_reports_failure": false,
+            "exit_code_reports_failure": true,
             "compatible": [
                 "MMI3G",
                 "MMI3G+",
@@ -1286,11 +1291,11 @@
             "files": [
                 {
                     "path": "module.json",
-                    "size": 1560
+                    "size": 1893
                 },
                 {
                     "path": "scripts/sysinfo_dump.sh",
-                    "size": 33745
+                    "size": 35570
                 }
             ]
         },

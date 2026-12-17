@@ -433,6 +433,12 @@ function generateRunSh(selected, manifest, overrides) {
     "",
     "# Status screen: mmi_splash on MMI 3G+ units (live steps, then DONE or",
     "# FAILED); showScreen with the PNGs elsewhere, or if mmi_splash does not start.",
+    "# A 3G Basic shows only the top-left 400x240 of a PNG: lib/basic/ has",
+    "# half-size copies for it (issue #59).",
+    "PNGDIR=\"${SDPATH}/lib\"",
+    "if [ \"${MMI_VARIANT:-}\" = MMI3G_BASIC ] && [ -f \"${SDPATH}/lib/basic/running.png\" ]; then",
+    "    PNGDIR=\"${SDPATH}/lib/basic\"",
+    "fi",
     "TMPD=/tmp; [ -d /fs/tmpfs ] && TMPD=/fs/tmpfs",
     "FORGE_DONE=\"${TMPD}/forge_done\"",
     "FORGE_PROGRESS=\"${TMPD}/forge_progress\"",
@@ -450,10 +456,10 @@ function generateRunSh(selected, manifest, overrides) {
     "    sleep 2",
     "    kill -0 ${SPLASH_PID} 2>/dev/null || SPLASH_PID=\"\"",
     "fi",
-    "if [ -z \"${SPLASH_PID}\" ] && [ -f \"${SDPATH}/bin/showScreen\" ] && [ -f \"${SDPATH}/lib/running.png\" ]; then",
+    "if [ -z \"${SPLASH_PID}\" ] && [ -f \"${SDPATH}/bin/showScreen\" ] && [ -f \"${PNGDIR}/running.png\" ]; then",
     "    cp \"${SDPATH}/bin/showScreen\" /tmp/showScreen 2>/dev/null",
     "    chmod +x /tmp/showScreen 2>/dev/null",
-    "    /tmp/showScreen \"${SDPATH}/lib/running.png\" &",
+    "    /tmp/showScreen \"${PNGDIR}/running.png\" &",
     "    SHOWSCREEN_PID=$!",
     "fi",
     "",
@@ -479,8 +485,8 @@ function generateRunSh(selected, manifest, overrides) {
     "        sleep 1",
     "        SCREEN=done",
     "        [ \"${RUN_FAILED}\" = 0 ] || SCREEN=failed",
-    "        [ -f \"${SDPATH}/lib/${SCREEN}.png\" ] || SCREEN=done",
-    "        /tmp/showScreen \"${SDPATH}/lib/${SCREEN}.png\" &",
+    "        [ -f \"${PNGDIR}/${SCREEN}.png\" ] || SCREEN=done",
+    "        /tmp/showScreen \"${PNGDIR}/${SCREEN}.png\" &",
     "    fi",
     "}",
     "trap finish 0",
@@ -877,11 +883,13 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNet)
   if (manifest.core_files.showScreen) totalFiles += 1;
   if (manifest.core_files.mmi_splash) totalFiles += 1;
   for (const pngKey of ["lib_running_png", "lib_done_png", "lib_failed_png",
-                        "lib_running_bin", "lib_done_bin", "lib_failed_bin"]) {
+                        "lib_running_bin", "lib_done_bin", "lib_failed_bin",
+                        "lib_basic_running_png", "lib_basic_done_png", "lib_basic_failed_png"]) {
     if (manifest.core_files[pngKey]) totalFiles += 1;
   }
   if (selected.includes("gem-activator")) {
-    for (const pngKey of ["lib_gem_enabled_png", "lib_gem_disabled_png"]) {
+    for (const pngKey of ["lib_gem_enabled_png", "lib_gem_disabled_png",
+                          "lib_basic_gem_enabled_png", "lib_basic_gem_disabled_png"]) {
       if (manifest.core_files[pngKey]) totalFiles += 1;
     }
   }
@@ -995,7 +1003,9 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNet)
     files.push({ path: "bin/showScreen", bytes: showScreenBin });
   }
   // The status screen: mmi_splash and its RUNNING/DONE/FAILED images (MMI 3G+),
-  // with showScreen and the PNGs as the fallback. Always included.
+  // with showScreen and the PNGs as the fallback. Always included. lib/basic/
+  // holds the PNGs at half size in the top-left 400x240, all a 3G Basic's
+  // screen shows (issue #59).
   const statusAssets = [
     ['mmi_splash', 'bin/mmi_splash'],
     ['lib_running_png', 'lib/running.png'],
@@ -1004,6 +1014,9 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNet)
     ['lib_running_bin', 'lib/running.bin'],
     ['lib_done_bin', 'lib/done.bin'],
     ['lib_failed_bin', 'lib/failed.bin'],
+    ['lib_basic_running_png', 'lib/basic/running.png'],
+    ['lib_basic_done_png', 'lib/basic/done.png'],
+    ['lib_basic_failed_png', 'lib/basic/failed.png'],
   ];
   for (const [key, outPath] of statusAssets) {
     if (manifest.core_files[key]) {
@@ -1016,13 +1029,15 @@ async function buildSdBundle(selected, onProgress, overrides, wifiFiles, usbNet)
   }
   // Module-specific PNGs — only when that module is selected
   if (selected.includes("gem-activator")) {
-    for (const pngKey of ['lib_gem_enabled_png', 'lib_gem_disabled_png']) {
+    for (const [pngKey, outPath] of [['lib_gem_enabled_png', 'lib/gem_enabled.png'],
+                                     ['lib_gem_disabled_png', 'lib/gem_disabled.png'],
+                                     ['lib_basic_gem_enabled_png', 'lib/basic/gem_enabled.png'],
+                                     ['lib_basic_gem_disabled_png', 'lib/basic/gem_disabled.png']]) {
       if (manifest.core_files[pngKey]) {
         try {
           const png = await fetchBinary(rawBase + manifest.core_files[pngKey]);
-          const fname = pngKey.replace('lib_', '').replace('_png', '.png');
-          files.push({ path: `lib/${fname}`, bytes: png });
-          step(`Fetched ${fname}`);
+          files.push({ path: outPath, bytes: png });
+          step(`Fetched ${outPath}`);
         } catch (e) { console.warn(`${pngKey} not available:`, e); }
       }
     }

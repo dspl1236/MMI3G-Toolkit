@@ -729,9 +729,10 @@ mmi_reclaim_release() {
 # ============================================================
 
 # Per-heavy-command and whole-run time budgets (seconds). Overridable
-# by the environment; defaults are generous for a healthy unit.
+# by the environment; defaults are generous for a healthy unit. The whole-run
+# budget is a safety net for a hang: ten minutes, as a 3G Basic is slow (#59).
 : "${MMI_CMD_BUDGET:=20}"
-: "${MMI_RUN_BUDGET:=300}"
+: "${MMI_RUN_BUDGET:=600}"
 
 # Shared exit dispatch: helpers register cleanups here instead of each
 # calling `trap` (which would clobber the others). INT/TERM/HUP re-exit
@@ -749,10 +750,16 @@ mmi_at_exit() {
 }
 
 # Show a status PNG on the MMI screen (best-effort, backgrounded).
-# $1 = basename under lib/ (running.png, done.png). Uses $SDPATH.
+# $1 = basename under lib/ (running.png, done.png). Uses $SDPATH. A 3G Basic
+# shows only the top-left 400x240 of the picture, so it gets the half-size
+# copy in lib/basic/ when the card has one (issue #59).
 mmi_show_screen() {
-    if [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${SDPATH}/lib/$1" ]; then
-        "${SDPATH}/bin/showScreen" "${SDPATH}/lib/$1" 2>/dev/null &
+    _ss_png="${SDPATH}/lib/$1"
+    if [ "${MMI_VARIANT:-}" = MMI3G_BASIC ] && [ -f "${SDPATH}/lib/basic/$1" ]; then
+        _ss_png="${SDPATH}/lib/basic/$1"
+    fi
+    if [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${_ss_png}" ]; then
+        "${SDPATH}/bin/showScreen" "${_ss_png}" 2>/dev/null &
     fi
 }
 

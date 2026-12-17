@@ -12,12 +12,12 @@ The fix is a small set of shared helpers in [`core/platform.sh`](../core/platfor
 
 | Helper | Purpose |
 |---|---|
-| `mmi_show_screen <png>` | Best-effort, backgrounded `showScreen` of `lib/<png>` (uses `$SDPATH`). |
+| `mmi_show_screen <png>` | Best-effort, backgrounded `showScreen` of `lib/<png>` (uses `$SDPATH`). On a 3G Basic it shows `lib/basic/<png>` when the card has it: that screen shows only the top-left 400x240 (issue #59). |
 | `mmi_arm_completion [png]` | Guarantee the screen advances to `png` (default `done.png`) however the script exits — normal end, crash, or `INT`/`TERM`/`HUP`. Call once, right after showing `running.png`. |
 | `mmi_run_bounded <secs> <cmd…>` | Run `<cmd>` under a hard time budget so a hang loses only that command. Redirect at the call site. |
 | `mmi_at_exit '<cmd>'` | Register a cleanup on exit; composes (does not clobber) with other registrants (e.g. `mmi_reclaim_hold`). |
 
-Budgets `MMI_CMD_BUDGET` (20s) and `MMI_RUN_BUDGET` (300s) are environment-overridable.
+Budgets `MMI_CMD_BUDGET` (20s) and `MMI_RUN_BUDGET` (600s, a safety net for a hang; a 3G Basic is slow) are environment-overridable.
 
 ## Recipe
 

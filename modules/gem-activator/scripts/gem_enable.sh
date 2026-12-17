@@ -102,9 +102,14 @@ cat "$LOG"
 
 # Tell the user what to do next. Under the card's status screen (run.sh sets
 # FORGE_PROGRESS and FORGE_NOTE) the note goes on its DONE screen; on its own,
-# showScreen shows the GEM enabled picture.
+# showScreen shows the GEM enabled picture (lib/basic/'s half-size copy on a
+# 3G Basic, whose screen shows only the top-left 400x240: issue #59).
+GEM_PNG="${SDPATH}/lib/gem_enabled.png"
+if [ "${MMI_VARIANT:-}" = MMI3G_BASIC ] && [ -f "${SDPATH}/lib/basic/gem_enabled.png" ]; then
+    GEM_PNG="${SDPATH}/lib/basic/gem_enabled.png"
+fi
 if [ -n "${FORGE_PROGRESS:-}" ]; then
     echo "GEM: restart, then CAR+BACK/MENU/SETUP" > "${FORGE_NOTE:-/dev/null}" 2>/dev/null
-elif [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${SDPATH}/lib/gem_enabled.png" ]; then
-    "${SDPATH}/bin/showScreen" "${SDPATH}/lib/gem_enabled.png" 2>/dev/null &
+elif [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${GEM_PNG}" ]; then
+    "${SDPATH}/bin/showScreen" "${GEM_PNG}" 2>/dev/null &
 fi

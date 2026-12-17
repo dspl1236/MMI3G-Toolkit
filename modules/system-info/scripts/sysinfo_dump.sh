@@ -48,16 +48,24 @@ fi
 # leave the unit stuck on running.png with no completion screen.
 # ------------------------------------------------------------
 # Per-heavy-command and whole-run time budgets (seconds). Overridable
-# for host tests; the defaults are generous for a healthy unit.
+# for host tests; the defaults are generous for a healthy unit. The whole-run
+# budget is a safety net for a hang, not a time limit: a 3G Basic is slow
+# (issue #59), so it allows ten minutes.
 : "${MMI_CMD_BUDGET:=20}"
-: "${MMI_RUN_BUDGET:=300}"
+: "${MMI_RUN_BUDGET:=600}"
 
 show_screen() {
-    # $1 = png basename under lib/. Best-effort, backgrounded. Under the card's
-    # status screen (run.sh sets FORGE_PROGRESS) that screen shows the state.
+    # $1 = png basename under lib/; lib/basic/ on a 3G Basic, whose screen
+    # shows only the top-left 400x240 (issue #59). Best-effort, backgrounded.
+    # Under the card's status screen (run.sh sets FORGE_PROGRESS) that screen
+    # shows the state.
     [ -z "${FORGE_PROGRESS:-}" ] || return 0
-    if [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${SDPATH}/lib/$1" ]; then
-        "${SDPATH}/bin/showScreen" "${SDPATH}/lib/$1" 2>/dev/null &
+    _ss_png="${SDPATH}/lib/$1"
+    if [ "${MMI_VARIANT:-}" = MMI3G_BASIC ] && [ -f "${SDPATH}/lib/basic/$1" ]; then
+        _ss_png="${SDPATH}/lib/basic/$1"
+    fi
+    if [ -x "${SDPATH}/bin/showScreen" ] && [ -f "${_ss_png}" ]; then
+        "${SDPATH}/bin/showScreen" "${_ss_png}" 2>/dev/null &
     fi
 }
 
@@ -86,11 +94,24 @@ run_bounded() {
 # Always advance the screen off running.png on exit, however we exit — the
 # keystone fix for #12/#13. EXIT covers normal end and any `exit`; INT/TERM/
 # HUP (session reap, launcher signal) re-exit so the EXIT handler still runs.
-_finished() { show_screen done.png; }
+# An incomplete report (REPORT_OK=0, set after the run) shows failed.png.
+_finished() {
+    if [ "${REPORT_OK:-1}" = 0 ] && [ -f "${SDPATH}/lib/failed.png" ]; then
+        show_screen failed.png
+    else
+        show_screen done.png
+    fi
+}
 
-# section_mark <n>: the card's status screen shows which section is running.
+# section_mark <n>: notes the section and when it started (seconds into the
+# run) in RAM, for the INCOMPLETE line if the run is cut short, and in the
+# report. The card's status screen shows which section is running.
 SECTIONS=22
+SECTION_FILE="/tmp/sysinfo-section.$$"
+[ -d /fs/tmpfs ] && SECTION_FILE="/fs/tmpfs/sysinfo-section.$$"
 section_mark() {
+    echo "$1 ${SECONDS:-0}" > "${SECTION_FILE}" 2>/dev/null
+    echo "  (started ${SECONDS:-0} s into the run)"
     [ -n "${FORGE_PROGRESS:-}" ] || return 0
     echo "${FORGE_MOD_RANGE:+${FORGE_MOD_RANGE} }System info: section $1 of ${SECTIONS}" > "${FORGE_PROGRESS}" 2>/dev/null
     return 0
@@ -773,8 +794,8 @@ done
 echo ""
 echo "================================================================"
 echo "  21. VARIANT, HDD AND SHARED MEMORY"
-echo "================================================================"
 section_mark 21
+echo "================================================================"
 
 echo ""
 echo "--- Main unit identification ---"
@@ -848,8 +869,8 @@ echo "  copied $(ls "${BACKUP}/shmem/" 2>/dev/null | wc -l) file(s)"
 echo ""
 echo "================================================================"
 echo "  22. WI-FI AND NETWORK FILES"
-echo "================================================================"
 section_mark 22
+echo "================================================================"
 
 echo ""
 echo "--- Factory files wifi-sta checks (cksum, bytes) ---"
@@ -900,12 +921,31 @@ _report_pid=$!
   sleep 3; kill -9 "${_report_pid}" 2>/dev/null ) >/dev/null 2>&1 &
 _report_wd=$!
 wait "${_report_pid}" 2>/dev/null
+_report_rc=$?
 kill -9 "${_report_wd}" 2>/dev/null
 wait "${_report_wd}" 2>/dev/null
+
+# The report is whole only with its end marker. Without it, say where it
+# stopped: in the report, on the console (run.sh's log), and with a failing
+# exit, so run.sh says FAIL instead of OK (issue #59).
+REPORT_OK=1
+grep -q "End of System Information Report" "${REPORT}" 2>/dev/null || REPORT_OK=0
+if [ "${REPORT_OK}" = 0 ]; then
+    _last="?"; _at="?"
+    [ -f "${SECTION_FILE}" ] && read -r _last _at < "${SECTION_FILE}"
+    _why="exit ${_report_rc}"
+    [ "${_report_rc}" -ge 128 ] && _why="${_why}: stopped by the ${MMI_RUN_BUDGET} s run budget"
+    INCOMPLETE="INCOMPLETE: stopped in section ${_last} of ${SECTIONS} (started at ${_at} s) after ${SECONDS:-?} s (${_why})"
+    { echo ""; echo "${INCOMPLETE}"; } >> "${REPORT}" 2>/dev/null
+    echo "[system-info] ${INCOMPLETE}"
+fi
+rm -f "${SECTION_FILE}" 2>/dev/null
 
 # Copy report to the data dir too — bounded, in case the SD/mount is wedged
 # (a failing card is exactly the population that runs a diagnostic).
 run_bounded "${MMI_CMD_BUDGET}" cp "${REPORT}" "${OUTDIR}/" 2>/dev/null
 
-# done.png is shown by the EXIT trap (_finished) — covering normal end,
-# early crash, and a watchdog kill alike.
+# done.png (or failed.png) is shown by the EXIT trap (_finished): covering
+# normal end, early crash, and a watchdog kill alike.
+[ "${REPORT_OK}" = 1 ] || exit 1
+exit 0
