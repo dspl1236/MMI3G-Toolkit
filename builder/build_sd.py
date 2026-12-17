@@ -585,6 +585,12 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
         '',
         '# Status screen: mmi_splash on MMI 3G+ units (live steps, then DONE or',
         '# FAILED); showScreen with the PNGs elsewhere, or if mmi_splash does not start.',
+        '# A 3G Basic shows only the top-left 400x240 of a PNG: lib/basic/ has',
+        '# half-size copies for it (issue #59).',
+        'PNGDIR="${SDPATH}/lib"',
+        'if [ "${MMI_VARIANT:-}" = MMI3G_BASIC ] && [ -f "${SDPATH}/lib/basic/running.png" ]; then',
+        '    PNGDIR="${SDPATH}/lib/basic"',
+        'fi',
         'TMPD=/tmp; [ -d /fs/tmpfs ] && TMPD=/fs/tmpfs',
         'FORGE_DONE="${TMPD}/forge_done"',
         'FORGE_PROGRESS="${TMPD}/forge_progress"',
@@ -602,10 +608,10 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
         '    sleep 2',
         '    kill -0 ${SPLASH_PID} 2>/dev/null || SPLASH_PID=""',
         'fi',
-        'if [ -z "${SPLASH_PID}" ] && [ -f "${SDPATH}/bin/showScreen" ] && [ -f "${SDPATH}/lib/running.png" ]; then',
+        'if [ -z "${SPLASH_PID}" ] && [ -f "${SDPATH}/bin/showScreen" ] && [ -f "${PNGDIR}/running.png" ]; then',
         '    cp "${SDPATH}/bin/showScreen" /tmp/showScreen 2>/dev/null',
         '    chmod +x /tmp/showScreen 2>/dev/null',
-        '    /tmp/showScreen "${SDPATH}/lib/running.png" &',
+        '    /tmp/showScreen "${PNGDIR}/running.png" &',
         '    SHOWSCREEN_PID=$!',
         'fi',
         '',
@@ -631,8 +637,8 @@ def generate_run_sh(selected_modules: list, modules: dict) -> str:
         '        sleep 1',
         '        SCREEN=done',
         '        [ "${RUN_FAILED}" = 0 ] || SCREEN=failed',
-        '        [ -f "${SDPATH}/lib/${SCREEN}.png" ] || SCREEN=done',
-        '        /tmp/showScreen "${SDPATH}/lib/${SCREEN}.png" &',
+        '        [ -f "${PNGDIR}/${SCREEN}.png" ] || SCREEN=done',
+        '        /tmp/showScreen "${PNGDIR}/${SCREEN}.png" &',
         '    fi',
         '}',
         'trap finish 0',
@@ -920,6 +926,8 @@ def build_sd(selected_modules: list, modules: dict, output_dir: str):
 
     # Ship the status screen: mmi_splash with its RUNNING/DONE/FAILED images
     # (MMI 3G+), and showScreen with the PNGs as the fallback.
+    # lib/basic/ holds the PNGs at half size in the top-left 400x240, all a
+    # 3G Basic's screen shows (issue #59; builder/make_basic_screens.py).
     status_assets = [
         ('core/bin/showScreen', 'bin/showScreen'),
         ('core/bin/mmi_splash', 'bin/mmi_splash'),
@@ -929,11 +937,16 @@ def build_sd(selected_modules: list, modules: dict, output_dir: str):
         ('core/lib/running.bin', 'lib/running.bin'),
         ('core/lib/done.bin', 'lib/done.bin'),
         ('core/lib/failed.bin', 'lib/failed.bin'),
+        ('core/lib/basic/running.png', 'lib/basic/running.png'),
+        ('core/lib/basic/done.png', 'lib/basic/done.png'),
+        ('core/lib/basic/failed.png', 'lib/basic/failed.png'),
     ]
     if 'gem-activator' in selected_modules:
         status_assets.extend([
             ('core/lib/gem_enabled.png', 'lib/gem_enabled.png'),
             ('core/lib/gem_disabled.png', 'lib/gem_disabled.png'),
+            ('core/lib/basic/gem_enabled.png', 'lib/basic/gem_enabled.png'),
+            ('core/lib/basic/gem_disabled.png', 'lib/basic/gem_disabled.png'),
         ])
 
     for src_rel, dest_rel in status_assets:
@@ -941,6 +954,7 @@ def build_sd(selected_modules: list, modules: dict, output_dir: str):
         if not os.path.isfile(src_path):
             continue
         dest_path = os.path.join(output_dir, *dest_rel.split('/'))
+        os.makedirs(os.path.dirname(dest_path), exist_ok=True)
         shutil.copy2(src_path, dest_path)
         print(f"  [OK] {dest_rel}")
 

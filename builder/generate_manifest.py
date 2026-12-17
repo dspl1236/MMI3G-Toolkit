@@ -36,6 +36,12 @@ CORE_FILES = {
     'lib_failed_bin': 'core/lib/failed.bin',
     'lib_gem_enabled_png': 'core/lib/gem_enabled.png',
     'lib_gem_disabled_png': 'core/lib/gem_disabled.png',
+    # a 3G Basic's screen shows only the top-left 400x240 (issue #59)
+    'lib_basic_running_png': 'core/lib/basic/running.png',
+    'lib_basic_done_png': 'core/lib/basic/done.png',
+    'lib_basic_failed_png': 'core/lib/basic/failed.png',
+    'lib_basic_gem_enabled_png': 'core/lib/basic/gem_enabled.png',
+    'lib_basic_gem_disabled_png': 'core/lib/basic/gem_disabled.png',
 }
 
 

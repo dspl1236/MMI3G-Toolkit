@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from unittest import mock
@@ -513,13 +514,16 @@ class RunShStatusScreenTests(unittest.TestCase):
             Path(name).unlink(missing_ok=True)
             self.addCleanup(Path(name).unlink, missing_ok=True)
 
-    def run_card(self, module, script_body):
+    def run_card(self, module, script_body, prepare=None, extra_env=None):
         card = self.base / 'card'
         self.builder.build_sd([module], self.modules, str(card))
         script = card / 'scripts' / self.modules[module]['run_script']
         script.write_text('#!/bin/sh\n' + script_body + '\n')
+        if prepare:
+            prepare(card)
         import os
         env = {'PATH': f'{self.bin}:/usr/bin:/bin', 'HOME': str(self.base)}
+        env.update(extra_env or {})
         out = subprocess.run([str(self.bin / 'ksh'), str(card / 'run.sh'), str(card)],
                              capture_output=True, text=True, timeout=60, env=env)
         log = ''.join(p.read_text() for p in (card / 'var').glob('install-*.log'))
@@ -542,9 +546,55 @@ class RunShStatusScreenTests(unittest.TestCase):
         self.assertIn('Installation FAILED', log)
 
     def test_other_modules_only_warn_on_a_nonzero_exit(self):
-        out, log = self.run_card('system-info', 'exit 1')
+        out, log = self.run_card('quick-health', 'exit 1')
         self.assertEqual(self.flag(), '', log + out.stderr)
-        self.assertIn('[WARN] system-info script exited 1', log)
+        self.assertIn('[WARN] quick-health script exited 1', log)
+
+    def test_an_incomplete_system_info_report_fails_the_card(self):
+        # Issue #59: the report stopped in section 11 and the card still said OK.
+        out, log = self.run_card('system-info', 'echo "[system-info] INCOMPLETE: stopped in section 11 of 22"; exit 1')
+        self.assertEqual(self.flag(), 'FAIL\n', log + out.stderr)
+        self.assertIn('[FAIL] system-info reported a failure (exit 1)', log)
+        self.assertNotIn('[OK] system-info', log)
+
+    def show_screen_stub(self, card, basic):
+        """showScreen logs what it is asked to show; on a 3G Basic, platform.sh
+        finds the 9302's pci-3g_9302.cfg (in the test folder, not /etc)."""
+        stub = card / 'bin' / 'showScreen'
+        stub.write_text('#!/bin/sh\necho "$1" >> "$SHOWN"\n')
+        stub.chmod(0o755)
+        if basic:
+            cfg = self.base / 'pci-3g_9302.cfg'
+            cfg.write_text('')
+            platform = card / 'scripts' / 'common' / 'platform.sh'
+            text = platform.read_text()
+            self.assertIn('/etc/pci-3g_9302.cfg', text)
+            platform.write_text(text.replace('/etc/pci-3g_9302.cfg', str(cfg)))
+
+    def shown(self, card, basic):
+        shown = self.base / 'shown.txt'
+        self.addCleanup(Path('/tmp/showScreen').unlink, missing_ok=True)
+        out, log = self.run_card('quick-health', 'exit 0',
+                                 prepare=lambda c: self.show_screen_stub(c, basic),
+                                 extra_env={'SHOWN': str(shown)})
+        for _ in range(50):         # the last screen starts in the background
+            if shown.exists() and len(shown.read_text().splitlines()) >= 2:
+                break
+            time.sleep(0.1)
+        return shown.read_text().splitlines(), log + out.stderr
+
+    def test_a_3g_basic_card_shows_the_half_size_screens(self):
+        # A 3G Basic shows only the top-left 400x240 of a PNG (issue #59).
+        card = self.base / 'card'
+        lines, log = self.shown(card, basic=True)
+        self.assertEqual(lines, [f'{card}/lib/basic/running.png', f'{card}/lib/basic/done.png'], log)
+        for name in ('running', 'done', 'failed'):
+            self.assertTrue((card / 'lib' / 'basic' / f'{name}.png').is_file())
+
+    def test_other_units_show_the_full_size_screens(self):
+        card = self.base / 'card'
+        lines, log = self.shown(card, basic=False)
+        self.assertEqual(lines, [f'{card}/lib/running.png', f'{card}/lib/done.png'], log)
 
 
 class RunShFlashCopyTests(unittest.TestCase):

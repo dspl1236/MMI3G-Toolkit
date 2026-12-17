@@ -23,13 +23,30 @@ class WebBuilderParityTests(unittest.TestCase):
             "/tmp/showScreen",
             "SHOWSCREEN_PID=$!",
             "lib/running.png",
-            "lib/${SCREEN}.png",
+            "${PNGDIR}/running.png",
+            "${PNGDIR}/${SCREEN}.png",
             "kill ${SHOWSCREEN_PID} 2>/dev/null",
             "bin/mmi_splash",
             "lib/failed.bin",
             "trap finish 0",
         ):
             self.assertIn(snippet, self.source)
+
+    def test_a_3g_basic_gets_the_half_size_screens(self):
+        # issue #59: a 3G Basic shows only the top-left 400x240 of a PNG
+        self.assertIn(
+            '"if [ \\"${MMI_VARIANT:-}\\" = MMI3G_BASIC ] && '
+            '[ -f \\"${SDPATH}/lib/basic/running.png\\" ]; then",',
+            self.source,
+        )
+        for key, path in (
+            ("lib_basic_running_png", "lib/basic/running.png"),
+            ("lib_basic_done_png", "lib/basic/done.png"),
+            ("lib_basic_failed_png", "lib/basic/failed.png"),
+            ("lib_basic_gem_enabled_png", "lib/basic/gem_enabled.png"),
+            ("lib_basic_gem_disabled_png", "lib/basic/gem_disabled.png"),
+        ):
+            self.assertIn(f"['{key}', '{path}']", self.source)
 
     def test_bundle_includes_platform_helper_and_module_artifacts(self):
         self.assertIn(

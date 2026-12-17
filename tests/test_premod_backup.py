@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'modules' / 'premod-backup' / 'scripts' / 'premod_backup.sh'
@@ -50,14 +51,21 @@ class PremodBackupTests(unittest.TestCase):
         (persist / 'Splashscreen.png').symlink_to(self.unit / 'lsd' / 'lsd.sh')
         (self.unit / 'sw_trainname.txt').write_text('HN+R_US_AU_K0942_3\n')
 
-    def run_it(self, extra_path=None, path=None):
+    def run_it(self, extra_path=None, path=None, budget='5', extra_env=None):
         prefix = f'{extra_path}:' if extra_path else ''
-        env = {'PATH': path or f'{prefix}/usr/bin:/bin', 'MMI_COPY_BUDGET': '5'}
+        env = {'PATH': path or f'{prefix}/usr/bin:/bin', 'MMI_COPY_BUDGET': budget}
+        env.update(extra_env or {})
         out = subprocess.run([os.environ.get('MMI_TEST_SHELL', '/bin/sh'), str(self.script), str(self.sd)],
                              capture_output=True, text=True, timeout=60, env=env)
-        backups = list((self.sd / 'var' / 'premod-backup').iterdir())
+        backups = [p for p in (self.sd / 'var' / 'premod-backup').iterdir() if p.is_dir()]
         self.assertEqual(len(backups), 1, backups)
         return out, backups[0]
+
+    def fake_cp(self, body):
+        """A cp on PATH: the body runs first, with $last = the destination."""
+        cp = self.bin / 'cp'
+        cp.write_text('#!/bin/sh\nfor last; do :; done\n' + body + '\nexec /bin/cp "$@"\n')
+        cp.chmod(0o755)
 
     def test_copies_every_file_and_records_checksums(self):
         out, backup = self.run_it()
@@ -140,6 +148,63 @@ class PremodBackupTests(unittest.TestCase):
         log = (backup / 'backup.log').read_text()
         self.assertIn('FAILED: ', log)
         self.assertIn('RESULT: FAILED (3)\n', log)
+        # the reason names the first file that differs
+        self.assertIn(f'FAILED: {self.unit}/lsd/lsd.sh -> lsd.sh (checksum differs: lsd.sh;', log)
+        self.assertIn('(checksum differs: engdefs/Main.esd;', log)
+        self.assertIn('(checksum differs: HBpersistence/DBGModeActive;', log)
+        self.assertFalse(list(backup.glob('.*-sums.txt')), 'the comparison lists are removed')
+
+    def test_ok_lines_give_files_bytes_and_seconds(self):
+        out, backup = self.run_it()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('copy budget: 5 s per file\n', log)
+        lsd = len((self.unit / 'lsd' / 'lsd.sh').read_bytes())
+        self.assertRegex(log, rf'ok: {self.unit}/lsd/lsd\.sh -> lsd\.sh \(1 file, {lsd} bytes, \d+ s\)\n')
+        # DBGModeActive (0 bytes), .hidden (1) and FSC/a.fsc (2); links and boardbook left out
+        self.assertRegex(log, rf'ok: {self.unit}/HBpersistence -> HBpersistence \(3 files, 3 bytes, \d+ s\)\n')
+
+    def test_a_stuck_copy_times_out_and_leaves_no_writer(self):
+        # Issue #59: a 3G Basic's slow card ran past the budget, and the copy
+        # went on writing after the module had reported FAILED. Here one file
+        # never finishes: its cp writes on until it is stopped.
+        slow = self.unit / 'efs-persist' / 'syslog' / 'slow.log'
+        slow.parent.mkdir()
+        slow.write_text('log\n')
+        pidfile = Path(self.tmp.name) / 'writer.pid'
+        self.fake_cp('case "$1" in *slow.log) echo $$ > "$WRITER_PID"; '
+                     'while :; do echo x >> "$last"; sleep 0.2; done ;; esac')
+        start = time.time()
+        out, backup = self.run_it(extra_path=self.bin, budget='2', extra_env={'WRITER_PID': str(pidfile)})
+        self.assertLess(time.time() - start, 20)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('  timeout: HBpersistence/syslog/slow.log did not copy within 2 s\n', log)
+        self.assertIn(f'FAILED: {self.unit}/HBpersistence -> HBpersistence '
+                      '(timeout: HBpersistence/syslog/slow.log did not copy within 2 s;', log)
+        self.assertIn(f'ok: {self.unit}/lsd/lsd.sh -> lsd.sh', log)
+        self.assertIn(f'ok: {self.unit}/engdefs -> engdefs', log)
+        self.assertTrue(log.endswith('RESULT: FAILED (1)\n'), log)
+        # the writer is gone, and its file stops growing
+        writer = int(pidfile.read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(writer, 0)
+        copy = backup / 'HBpersistence' / 'syslog' / 'slow.log'
+        size = copy.stat().st_size
+        time.sleep(1)
+        self.assertEqual(copy.stat().st_size, size, 'something still writes to the card')
+
+    def test_a_copy_error_is_named_and_the_rest_still_copied(self):
+        self.fake_cp('case "$1" in *a.fsc) echo "cp: cannot read" >&2; exit 1 ;; esac')
+        out, backup = self.run_it(extra_path=self.bin)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        log = (backup / 'backup.log').read_text()
+        self.assertIn('  copy error: HBpersistence/FSC/a.fsc (cp exit 1)\n', log)
+        self.assertIn('(copy error: HBpersistence/FSC/a.fsc (cp exit 1);', log)
+        self.assertTrue(log.endswith('RESULT: FAILED (1)\n'), log)
+        # the walk went on after the error
+        self.assertTrue((backup / 'HBpersistence' / '.hidden').is_file())
+        self.assertTrue((backup / 'HBpersistence' / 'DBGModeActive').is_file())
 
 
 if __name__ == '__main__':

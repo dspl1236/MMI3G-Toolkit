@@ -177,10 +177,52 @@ class SystemInfoRobustnessTests(unittest.TestCase):
         start = time.time()
         result = self._run()
         elapsed = time.time() - start
-        self.assertEqual(result.returncode, 0)
+        # Issue #59: a report cut short is a failure, with where it stopped
+        self.assertEqual(result.returncode, 1)
         self.assertGreaterEqual(elapsed, 3, "should run until the global budget")
         self.assertLess(elapsed, 30, "global watchdog must fire and end the run")
+        self._assert_running_then_one_done()   # no failed.png on this card
+        report = self._report()
+        self.assertNotIn("End of System Information Report", report)
+        self.assertRegex(report, r"\nINCOMPLETE: stopped in section 1 of 22 \(started at \d+ s\) "
+                                 r"after \S+ s \(exit 1[34][37]: stopped by the 3 s run budget\)\n")
+        self.assertIn("[system-info] INCOMPLETE: stopped in section 1 of 22", result.stdout)
+        # the copy in the data folder has the line too
+        copies = list((self.sd / "var" / "sysinfo").glob("*/sysinfo-*.txt"))
+        self.assertTrue(copies)
+        self.assertIn("INCOMPLETE: stopped in section 1 of 22", copies[0].read_text())
+
+    def test_an_incomplete_report_shows_failed_png(self):
+        (self.sd / "lib" / "failed.png").write_text("")
+        self.env["MMI_RUN_BUDGET"] = "3"
+        self._pidin(info="exec sleep 45")
+        result = self._run()
+        self.assertEqual(result.returncode, 1)
+        screens = self._screens()
+        self.assertTrue(screens and "running.png" in screens[0], screens)
+        self.assertEqual([s for s in screens if "failed.png" in s or "done.png" in s],
+                         [str(self.sd / "lib" / "failed.png")], screens)
+
+    def test_a_whole_report_shows_done_png_and_section_start_times(self):
+        (self.sd / "lib" / "failed.png").write_text("")
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
         self._assert_running_then_one_done()
+        report = self._report()
+        self.assertNotIn("INCOMPLETE", report)
+        self.assertRegex(report, r"  1\. SYSTEM IDENTITY\n  \(started \d+ s into the run\)\n")
+        self.assertRegex(report, r"  22\. WI-FI AND NETWORK FILES\n  \(started \d+ s into the run\)\n")
+
+    def test_a_3g_basic_gets_the_half_size_screens(self):
+        # its screen shows only the top-left 400x240 (issue #59)
+        basic = self.sd / "lib" / "basic"
+        basic.mkdir()
+        for name in ("running.png", "done.png"):
+            (basic / name).write_text("")
+        self.env["MMI_VARIANT"] = "MMI3G_BASIC"
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self._screens(), [str(basic / "running.png"), str(basic / "done.png")])
 
 
 if __name__ == "__main__":
